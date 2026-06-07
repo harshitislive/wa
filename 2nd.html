@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>College Buddy – Outreach</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.7.1/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: ['attribute', '[data-theme="dark"]'],
+    theme: { extend: { fontFamily: { display:['Nunito','sans-serif'], body:['DM Sans','sans-serif'] } } }
+  }
+</script>
+<style>
+:root {
+  --bg:#f0f4f9; --surface:#ffffff; --surface2:#f7f9fc; --border:#e2e8f2;
+  --text:#0e1f3a; --muted:#6b7a99; --navy:#1B3C6E; --green:#5BAD4E;
+  --shadow:0 2px 12px rgba(27,60,110,.09);
+}
+[data-theme="dark"] {
+  --bg:#0d1626; --surface:#162035; --surface2:#1c2a44; --border:#253352;
+  --text:#e8edf5; --muted:#7a8faa; --shadow:0 2px 16px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;transition:background .25s,color .25s}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+.surface{background:var(--surface)}
+.surface2{background:var(--surface2)}
+.bdr{border-color:var(--border)}
+.muted{color:var(--muted)}
+
+/* Stat squares */
+.stat-sq{
+  width:52px;height:52px;border-radius:10px;display:flex;align-items:center;
+  justify-content:center;font-family:'Nunito',sans-serif;font-weight:900;
+  font-size:1.35rem;line-height:1;border:2px solid;
+}
+
+/* Pill */
+.pill{border-radius:999px;font-size:.67rem;font-weight:700;letter-spacing:.04em;padding:2px 9px}
+
+/* Action buttons */
+.btn-call{background:#2563eb;color:#fff}
+.btn-call:hover{background:#1d4ed8}
+.btn-sms{background:#5BAD4E;color:#fff}
+.btn-sms:hover{background:#4a9640}
+.btn-wa{background:#25D366;color:#fff}
+.btn-wa:hover{background:#1aab56}
+.btn-act{
+  border-radius:9px;padding:6px 14px;font-size:.8rem;font-weight:700;
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;
+  transition:background .15s,transform .1s;border:none;outline:none
+}
+.btn-act:active{transform:scale(.95)}
+.btn-act:disabled{opacity:.4;cursor:not-allowed}
+
+/* Top action buttons */
+.top-btn{
+  display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:none;
+  border-radius:10px;font-size:.82rem;font-weight:700;cursor:pointer;
+  transition:background .15s,transform .1s;outline:none
+}
+.top-btn:active{transform:scale(.96)}
+
+/* Modal */
+.modal-wrap{backdrop-filter:blur(4px);background:rgba(0,0,0,.5)}
+
+/* Card anim */
+@keyframes cardIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.card-in{animation:cardIn .28s ease both}
+
+/* Status dot */
+.sdot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+/* Prog bar */
+.prog{transition:width .4s ease}
+
+/* Filter pill btn */
+.fpill{
+  border-radius:999px;font-size:.72rem;font-weight:700;padding:3px 11px;
+  cursor:pointer;border:1.5px solid;transition:background .15s,color .15s
+}
+
+/* cb-check */
+.cb-check{accent-color:var(--navy);width:15px;height:15px;cursor:pointer}
+
+/* Textarea / input base */
+.inp{
+  width:100%;border-radius:10px;padding:10px 12px;font-size:.85rem;outline:none;resize:none;
+  background:var(--surface2);border:1.5px solid var(--border);color:var(--text);
+  font-family:'DM Sans',sans-serif;transition:border-color .15s
+}
+.inp:focus{border-color:var(--navy)}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ TOP BAR ══════════════ -->
+<div class="surface border-b bdr sticky top-0 z-30" style="border-bottom:1.5px solid var(--border);box-shadow:0 1px 6px rgba(0,0,0,.06)">
+  <div class="max-w-5xl mx-auto px-4 py-2.5 flex items-center gap-3 flex-wrap">
+
+    <!-- Settings btn -->
+    <button id="openSettings" class="top-btn" style="background:var(--navy);color:#fff">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Settings
+    </button>
+
+    <!-- Stat squares -->
+    <div class="flex items-center gap-2 ml-auto">
+      <!-- Total -->
+      <div class="stat-sq" style="color:var(--navy);border-color:var(--navy);background:rgba(27,60,110,.07)" title="Total">
+        <span id="st-total">0</span>
+      </div>
+      <!-- Call -->
+      <div class="stat-sq" style="color:#2563eb;border-color:#2563eb;background:rgba(37,99,235,.07)" title="Called">
+        <span id="st-call">0</span>
+      </div>
+      <!-- SMS -->
+      <div class="stat-sq" style="color:#5BAD4E;border-color:#5BAD4E;background:rgba(91,173,78,.07)" title="SMS">
+        <span id="st-sms">0</span>
+      </div>
+      <!-- WA -->
+      <div class="stat-sq" style="color:#25D366;border-color:#25D366;background:rgba(37,211,102,.07)" title="WhatsApp">
+        <span id="st-wa">0</span>
+      </div>
+    </div>
+
+    <!-- Theme toggle -->
+    <button id="toggleTheme" class="top-btn" style="background:var(--surface2);color:var(--muted);padding:7px 10px">
+      <svg id="themeIcon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+
+    <!-- Download -->
+    <button id="downloadBtn" class="top-btn" style="background:var(--green);color:#fff">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Report
+    </button>
+  </div>
+
+  <!-- Progress bar -->
+  <div style="height:3px;background:var(--border)">
+    <div id="progressBar" class="prog" style="height:100%;background:var(--green);width:0%"></div>
+  </div>
+</div>
+
+<!-- ══════════════ FILTER BAR ══════════════ -->
+<div id="filterBar" class="surface2 border-b bdr hidden" style="border-bottom:1.5px solid var(--border)">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap gap-5 items-start">
+    <div>
+      <div class="text-xs font-bold uppercase tracking-widest muted mb-2">City</div>
+      <div id="cityFilters" class="flex flex-wrap gap-1.5"></div>
+    </div>
+    <div>
+      <div class="text-xs font-bold uppercase tracking-widest muted mb-2">Course</div>
+      <div id="courseFilters" class="flex flex-wrap gap-1.5"></div>
+    </div>
+    <div class="ml-auto shrink-0">
+      <div class="text-xs font-bold uppercase tracking-widest muted mb-2">Buttons</div>
+      <div class="flex gap-3">
+        <label class="flex items-center gap-1.5 text-sm cursor-pointer font-medium">
+          <input type="checkbox" id="showCall" class="cb-check" checked> Call
+        </label>
+        <label class="flex items-center gap-1.5 text-sm cursor-pointer font-medium">
+          <input type="checkbox" id="showSMS" class="cb-check" checked> SMS
+        </label>
+        <label class="flex items-center gap-1.5 text-sm cursor-pointer font-medium">
+          <input type="checkbox" id="showWA" class="cb-check" checked> WA
+        </label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════ MAIN ══════════════ -->
+<main class="max-w-5xl mx-auto px-4 py-6">
+  <div id="emptyState" class="flex flex-col items-center justify-center py-28 gap-4">
+    <div style="width:72px;height:72px;border-radius:16px;background:var(--surface);border:2px dashed var(--border);display:flex;align-items:center;justify-content:center">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted)"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+    </div>
+    <p style="color:var(--muted);font-weight:700;font-size:1.05rem">No contacts loaded</p>
+    <p style="color:var(--muted);font-size:.85rem">Open Settings → Upload a CSV</p>
+    <button id="openSettings2" class="top-btn mt-1" style="background:var(--navy);color:#fff">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Open Settings
+    </button>
+  </div>
+  <div id="contactGrid" class="grid gap-4 hidden" style="grid-template-columns:repeat(auto-fill,minmax(290px,1fr))"></div>
+</main>
+
+<!-- ══════════════ SETTINGS MODAL ══════════════ -->
+<div id="settingsModal" class="modal-wrap fixed inset-0 z-50 items-center justify-center p-4" style="display:none">
+  <div class="surface rounded-2xl w-full max-w-md p-6 relative" style="border:1.5px solid var(--border);box-shadow:0 8px 40px rgba(0,0,0,.22)">
+    <button id="closeSettings" style="position:absolute;top:14px;right:14px;background:var(--surface2);border:none;border-radius:8px;width:30px;height:30px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <h2 style="font-family:'Nunito',sans-serif;font-weight:800;font-size:1.2rem;color:var(--navy);margin-bottom:20px">Settings</h2>
+
+    <!-- Upload -->
+    <div style="margin-bottom:18px">
+      <div class="text-xs font-bold uppercase tracking-widest muted" style="margin-bottom:6px">Upload CSV</div>
+      <div style="font-size:.75rem;color:var(--muted);margin-bottom:8px">Columns: <strong>Number, Name, Course, City</strong></div>
+      <label for="csvUpload" style="display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;border:2px dashed var(--border);background:var(--surface2);cursor:pointer;transition:border-color .15s" id="csvDropLabel">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--navy);flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+        <span style="font-size:.85rem;font-weight:600" id="csvLabel">Choose CSV file…</span>
+      </label>
+      <input type="file" id="csvUpload" accept=".csv" style="display:none"/>
+    </div>
+
+    <!-- WA Msg -->
+    <div style="margin-bottom:14px">
+      <div class="text-xs font-bold uppercase tracking-widest muted" style="margin-bottom:6px">WhatsApp Message</div>
+      <textarea id="waMsgInput" rows="3" class="inp" placeholder="Hi {name}, this is College Buddy…"></textarea>
+      <div style="font-size:.72rem;color:var(--muted);margin-top:4px">Variables: <code>{name}</code> <code>{course}</code> <code>{city}</code></div>
+    </div>
+
+    <!-- SMS Msg -->
+    <div style="margin-bottom:20px">
+      <div class="text-xs font-bold uppercase tracking-widest muted" style="margin-bottom:6px">SMS Message</div>
+      <textarea id="smsMsgInput" rows="3" class="inp" placeholder="Hi {name}, we have updates for you…"></textarea>
+      <div style="font-size:.72rem;color:var(--muted);margin-top:4px">Variables: <code>{name}</code> <code>{course}</code> <code>{city}</code></div>
+    </div>
+
+    <button id="saveSettings" style="width:100%;padding:11px;border-radius:11px;background:var(--navy);color:#fff;font-weight:800;font-size:.9rem;border:none;cursor:pointer;font-family:'Nunito',sans-serif;transition:background .15s">
+      Save Settings
+    </button>
+  </div>
+</div>
+
+<script>
+// ──────────────────────────────────────────────
+// STATE
+// ──────────────────────────────────────────────
+const LS = {
+  get: k => { try{ return JSON.parse(localStorage.getItem(k)) }catch{ return null } },
+  set: (k,v) => localStorage.setItem(k, JSON.stringify(v))
+};
+
+let contacts = LS.get('cb_contacts') || [];
+let log      = LS.get('cb_log')      || [];
+let waMsg    = LS.get('cb_wa_msg')   || 'Hi {name}, this is College Buddy reaching out. We have great news for {course} students from {city}!';
+let smsMsg   = LS.get('cb_sms_msg') || 'Hi {name}, this is College Buddy! We have updates for {course} students.';
+
+let cityFilters   = new Set();
+let courseFilters = new Set();
+let showCall = true, showSMS = true, showWA = true;
+let currentIdx = 0;
+
+// ──────────────────────────────────────────────
+// THEME
+// ──────────────────────────────────────────────
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('cb_theme', t);
+  const icon = document.getElementById('themeIcon');
+  if (t === 'dark') {
+    icon.innerHTML = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+  } else {
+    icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  }
+}
+applyTheme(localStorage.getItem('cb_theme') || 'light');
+
+document.getElementById('toggleTheme').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+});
+
+// ──────────────────────────────────────────────
+// SETTINGS MODAL
+// ──────────────────────────────────────────────
+function openModal() {
+  document.getElementById('waMsgInput').value  = waMsg;
+  document.getElementById('smsMsgInput').value = smsMsg;
+  document.getElementById('settingsModal').style.display = 'flex';
+}
+function closeModal() {
+  document.getElementById('settingsModal').style.display = 'none';
+}
+document.getElementById('openSettings').addEventListener('click', openModal);
+document.getElementById('openSettings2').addEventListener('click', openModal);
+document.getElementById('closeSettings').addEventListener('click', closeModal);
+document.getElementById('settingsModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// CSV upload
+document.getElementById('csvUpload').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('csvLabel').textContent = file.name;
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: function(r) {
+      contacts = r.data.map(function(row, i) {
+        return {
+          sr:     i + 1,
+          number: String(row.Number || row.number || '').trim(),
+          name:   String(row.Name   || row.name   || 'Unknown').trim(),
+          course: String(row.Course || row.course || '').trim(),
+          city:   String(row.City   || row.city   || '').trim()
+        };
+      }).filter(function(c) { return c.number; });
+      log = [];
+      LS.set('cb_contacts', contacts);
+      LS.set('cb_log', log);
+      cityFilters   = new Set();
+      courseFilters = new Set();
+      currentIdx    = 0;
+      renderAll();
+    }
+  });
+});
+
+// Save settings
+document.getElementById('saveSettings').addEventListener('click', function() {
+  const wa  = document.getElementById('waMsgInput').value.trim();
+  const sms = document.getElementById('smsMsgInput').value.trim();
+  if (wa)  { waMsg  = wa;  LS.set('cb_wa_msg',  waMsg);  }
+  if (sms) { smsMsg = sms; LS.set('cb_sms_msg', smsMsg); }
+  closeModal();
+});
+
+// ──────────────────────────────────────────────
+// CHECKBOX LISTENERS
+// ──────────────────────────────────────────────
+document.getElementById('showCall').addEventListener('change', function(e) { showCall = e.target.checked; renderCards(); });
+document.getElementById('showSMS' ).addEventListener('change', function(e) { showSMS  = e.target.checked; renderCards(); });
+document.getElementById('showWA'  ).addEventListener('change', function(e) { showWA   = e.target.checked; renderCards(); });
+
+// ──────────────────────────────────────────────
+// RENDER ALL
+// ──────────────────────────────────────────────
+function renderAll() {
+  buildFilters();
+  renderCards();
+  updateStatus();
+}
+
+// ──────────────────────────────────────────────
+// FILTERS
+// ──────────────────────────────────────────────
+function buildFilters() {
+  if (!contacts.length) return;
+  document.getElementById('filterBar').classList.remove('hidden');
+
+  const cities  = [...new Set(contacts.map(function(c){return c.city  }).filter(Boolean))].sort();
+  const courses = [...new Set(contacts.map(function(c){return c.course}).filter(Boolean))].sort();
+
+  if (!cityFilters.size  && cities.length)  cities.forEach(function(c){  cityFilters.add(c)  });
+  if (!courseFilters.size && courses.length) courses.forEach(function(c){ courseFilters.add(c) });
+
+  renderFilterGroup('cityFilters',   cities,  cityFilters);
+  renderFilterGroup('courseFilters', courses, courseFilters);
+}
+
+function renderFilterGroup(id, items, activeSet) {
+  const el = document.getElementById(id);
+  el.innerHTML = '';
+  items.forEach(function(item) {
+    const on = activeSet.has(item);
+    const btn = document.createElement('button');
+    btn.textContent = item;
+    btn.className = 'fpill';
+    btn.style.cssText = on
+      ? 'background:var(--navy);color:#fff;border-color:var(--navy)'
+      : 'background:var(--surface);color:var(--muted);border-color:var(--border)';
+    btn.addEventListener('click', function() {
+      if (activeSet.has(item)) activeSet.delete(item); else activeSet.add(item);
+      renderAll();
+    });
+    el.appendChild(btn);
+  });
+}
+
+function filteredContacts() {
+  return contacts.filter(function(c) {
+    return (!cityFilters.size   || cityFilters.has(c.city))   &&
+           (!courseFilters.size || courseFilters.has(c.course));
+  });
+}
+
+// ──────────────────────────────────────────────
+// CARDS
+// ──────────────────────────────────────────────
+// Inline SVG icons (no external dependency)
+const SVG_PHONE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3-8.59A2 2 0 0 1 3.77 1.2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.96a16 16 0 0 0 6 6l1.06-1.06a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+const SVG_MSG   = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+const SVG_WA    = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+
+function hasLog(c, action) {
+  return log.some(function(l){ return l.sr===c.sr && l.action===action });
+}
+function actionColor(a) {
+  return a==='call' ? '#2563eb' : a==='sms' ? '#5BAD4E' : '#25D366';
+}
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function getVisibleActions() {
+  var a = [];
+  if (showCall) a.push('call');
+  if (showSMS)  a.push('sms');
+  if (showWA)   a.push('wa');
+  return a;
+}
+
+function renderCards() {
+  const grid  = document.getElementById('contactGrid');
+  const empty = document.getElementById('emptyState');
+  const list  = filteredContacts();
+
+  if (!list.length) {
+    grid.classList.add('hidden');
+    empty.classList.remove('hidden');
+    return;
+  }
+  grid.classList.remove('hidden');
+  empty.classList.add('hidden');
+  grid.innerHTML = '';
+
+  list.forEach(function(c, idx) {
+    const actions = getVisibleActions();
+    const done    = actions.filter(function(a){ return hasLog(c,a) }).length;
+    const total   = actions.length;
+    const pct     = total ? Math.round(done/total*100) : 0;
+
+    const card = document.createElement('div');
+    card.id = 'card-' + c.sr;
+    card.className = 'card-in surface';
+    card.style.cssText = 'border-radius:14px;border:1.5px solid var(--border);box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:12px;animation-delay:'+idx*.025+'s';
+
+    // Status dots
+    const dots = actions.map(function(a){
+      return '<span class="sdot" style="background:'+(hasLog(c,a)?actionColor(a):'var(--border)')+'"></span>';
+    }).join('');
+
+    // Buttons
+    let btnHtml = '';
+    if (showCall) btnHtml += '<button class="btn-act btn-call" onclick="doAction('+c.sr+',\'call\')">'+SVG_PHONE+' Call</button>';
+    if (showSMS)  btnHtml += '<button class="btn-act btn-sms"  onclick="doAction('+c.sr+',\'sms\')">'+SVG_MSG+' SMS</button>';
+    if (showWA)   btnHtml += '<button class="btn-act btn-wa"   onclick="doAction('+c.sr+',\'wa\')">'+SVG_WA+' WhatsApp</button>';
+
+    card.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">'+
+        '<div>'+
+          '<div style="font-size:.7rem;font-weight:700;color:var(--muted);margin-bottom:2px">#'+c.sr+'</div>'+
+          '<div style="font-family:Nunito,sans-serif;font-weight:900;font-size:1.15rem;color:var(--text);line-height:1.2">'+esc(c.name)+'</div>'+
+          '<div style="font-size:.82rem;color:var(--muted);font-weight:500;margin-top:2px">'+esc(c.number)+'</div>'+
+        '</div>'+
+        '<div style="text-align:right;flex-shrink:0">'+
+          '<div style="font-size:.68rem;color:var(--muted);margin-bottom:4px">'+pct+'%</div>'+
+          '<div style="display:flex;gap:4px;justify-content:flex-end">'+dots+'</div>'+
+        '</div>'+
+      '</div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+        (c.course ? '<span class="pill" style="background:var(--surface2);color:var(--navy);border:1px solid var(--border)">'+esc(c.course)+'</span>' : '')+
+        (c.city   ? '<span class="pill" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border)">'+esc(c.city)+'</span>'   : '')+
+      '</div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">'+btnHtml+'</div>';
+
+    grid.appendChild(card);
+  });
+
+  scrollToCard(currentIdx, list);
+}
+
+// ──────────────────────────────────────────────
+// ACTIONS
+// ──────────────────────────────────────────────
+function doAction(sr, action) {
+  const c = contacts.find(function(x){ return x.sr===sr });
+  if (!c) return;
+
+  const num = c.number.replace(/\D/g,'');
+  let url;
+  if (action === 'call') {
+    url = 'tel:' + num;
+  } else if (action === 'sms') {
+    url = 'sms:' + num + '?body=' + encodeURIComponent(fillTpl(smsMsg, c));
+  } else {
+    url = 'https://wa.me/' + num + '?text=' + encodeURIComponent(fillTpl(waMsg, c));
+  }
+  window.open(url, '_blank');
+
+  // Log
+  const existing = log.find(function(l){ return l.sr===sr && l.action===action });
+  if (!existing) {
+    log.push({ sr:sr, name:c.name, number:c.number, course:c.course, city:c.city, action:action, ts:new Date().toISOString() });
+  } else {
+    existing.ts = new Date().toISOString();
+  }
+  LS.set('cb_log', log);
+  updateStatus();
+
+  // Auto-advance
+  const list = filteredContacts();
+  const idx  = list.findIndex(function(x){ return x.sr===sr });
+  if (idx !== -1) {
+    const actions = getVisibleActions();
+    const allDone = actions.length && actions.every(function(a){ return log.some(function(l){ return l.sr===sr && l.action===a }) });
+    if (allDone && idx < list.length - 1) {
+      currentIdx = idx + 1;
+    }
+  }
+  renderCards();
+}
+
+function fillTpl(tpl, c) {
+  return tpl
+    .replace(/\{name\}/gi,   c.name)
+    .replace(/\{course\}/gi, c.course)
+    .replace(/\{city\}/gi,   c.city)
+    .replace(/\{number\}/gi, c.number);
+}
+
+function scrollToCard(idx, list) {
+  if (!list || !list.length) return;
+  const c = list[Math.min(idx, list.length-1)];
+  if (!c) return;
+  const el = document.getElementById('card-'+c.sr);
+  if (el) {
+    el.scrollIntoView({ behavior:'smooth', block:'center' });
+    el.style.boxShadow = '0 0 0 2.5px var(--navy), var(--shadow)';
+    setTimeout(function(){ el.style.boxShadow = '' }, 1200);
+  }
+}
+
+// ──────────────────────────────────────────────
+// STATUS
+// ──────────────────────────────────────────────
+function updateStatus() {
+  const list = filteredContacts();
+  document.getElementById('st-total').textContent = list.length;
+  document.getElementById('st-call').textContent  = new Set(log.filter(function(l){return l.action==='call'}).map(function(l){return l.sr})).size;
+  document.getElementById('st-sms').textContent   = new Set(log.filter(function(l){return l.action==='sms' }).map(function(l){return l.sr})).size;
+  document.getElementById('st-wa').textContent    = new Set(log.filter(function(l){return l.action==='wa'  }).map(function(l){return l.sr})).size;
+
+  const total = list.length;
+  let done = 0;
+  list.forEach(function(c) {
+    const actions = getVisibleActions();
+    if (actions.length && actions.every(function(a){ return log.some(function(l){ return l.sr===c.sr&&l.action===a }) })) done++;
+  });
+  document.getElementById('progressBar').style.width = (total ? Math.round(done/total*100) : 0) + '%';
+}
+
+// ──────────────────────────────────────────────
+// REPORT
+// ──────────────────────────────────────────────
+document.getElementById('downloadBtn').addEventListener('click', function() {
+  if (!log.length) {
+    alert('No actions recorded yet.');
+    return;
+  }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
+
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(17);
+  doc.setTextColor(27,60,110);
+  doc.text('College Buddy – Outreach Report', 14, 15);
+
+  doc.setFontSize(8.5);
+  doc.setFont('helvetica','normal');
+  doc.setTextColor(120,120,120);
+  doc.text('Generated: ' + new Date().toLocaleString() + '   |   Total contacts: ' + contacts.length, 14, 22);
+
+  const cCnt = new Set(log.filter(function(l){return l.action==='call'}).map(function(l){return l.sr})).size;
+  const sCnt = new Set(log.filter(function(l){return l.action==='sms' }).map(function(l){return l.sr})).size;
+  const wCnt = new Set(log.filter(function(l){return l.action==='wa'  }).map(function(l){return l.sr})).size;
+  doc.setFontSize(9.5);
+  doc.setTextColor(27,60,110);
+  doc.text('Calls: '+cCnt+'   SMS: '+sCnt+'   WhatsApp: '+wCnt, 14, 29);
+
+  const rows = log.slice().sort(function(a,b){ return new Date(a.ts)-new Date(b.ts) }).map(function(l){
+    return [l.sr, l.name, l.number, l.course, l.city, l.action.toUpperCase(), new Date(l.ts).toLocaleString()];
+  });
+
+  doc.autoTable({
+    startY: 34,
+    head: [['Sr.','Name','Number','Course','City','Action','Timestamp']],
+    body: rows,
+    headStyles: { fillColor:[27,60,110], textColor:255, fontStyle:'bold', fontSize:8.5 },
+    bodyStyles: { fontSize:8 },
+    alternateRowStyles: { fillColor:[240,245,252] },
+    columnStyles: { 0:{cellWidth:12}, 5:{cellWidth:22,halign:'center'} },
+    margin: { left:14, right:14 },
+    styles: { overflow:'ellipsize' }
+  });
+
+  doc.save('CollegeBuddy_Report.pdf');
+});
+
+// ──────────────────────────────────────────────
+// BOOT
+// ──────────────────────────────────────────────
+if (contacts.length) renderAll();
+else updateStatus();
+</script>
+</body>
+</html>

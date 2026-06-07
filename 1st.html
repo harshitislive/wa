@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>College Buddy – Outreach</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lucide/0.263.1/umd/lucide.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.7.1/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: ['attribute', '[data-theme="dark"]'],
+    theme: {
+      extend: {
+        colors: {
+          navy: { DEFAULT: '#1B3C6E', 600: '#1B3C6E', 700: '#142d52', 800: '#0e1f3a', 900: '#091428' },
+          cb:   { DEFAULT: '#1B3C6E', green: '#5BAD4E', dark: '#142d52' },
+        },
+        fontFamily: {
+          display: ['Nunito', 'sans-serif'],
+          body:    ['DM Sans', 'sans-serif'],
+        }
+      }
+    }
+  }
+</script>
+<style>
+  :root {
+    --bg:          #f0f4f9;
+    --surface:     #ffffff;
+    --surface2:    #f7f9fc;
+    --border:      #e2e8f2;
+    --text:        #0e1f3a;
+    --muted:       #6b7a99;
+    --navy:        #1B3C6E;
+    --green:       #5BAD4E;
+    --accent:      #f59e0b;
+    --card-shadow: 0 2px 12px rgba(27,60,110,.08);
+  }
+  [data-theme="dark"] {
+    --bg:          #0d1626;
+    --surface:     #162035;
+    --surface2:    #1c2a44;
+    --border:      #253352;
+    --text:        #e8edf5;
+    --muted:       #7a8faa;
+    --card-shadow: 0 2px 12px rgba(0,0,0,.35);
+  }
+  *  { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif; transition:background .25s,color .25s; }
+  .surface  { background:var(--surface);  }
+  .surface2 { background:var(--surface2); }
+  .bdr      { border-color:var(--border); }
+  .txt      { color:var(--text);  }
+  .muted    { color:var(--muted); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar{width:6px;height:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:99px}
+
+  /* Progress bar fill */
+  .prog-fill { transition:width .5s ease; }
+
+  /* Card enter animation */
+  @keyframes cardIn { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:none} }
+  .card-anim { animation:cardIn .3s ease both; }
+
+  /* Modal backdrop */
+  .modal-bg { backdrop-filter:blur(4px); background:rgba(0,0,0,.45); }
+
+  /* Shimmer on active card */
+  .card-highlight { box-shadow:0 0 0 2.5px var(--navy),var(--card-shadow); }
+
+  /* Pill badge */
+  .pill { border-radius:999px; font-size:.68rem; font-weight:700; letter-spacing:.04em; padding:2px 9px; }
+
+  /* Btn styles */
+  .btn-call { background:#2563eb; color:#fff; }
+  .btn-call:hover { background:#1d4ed8; }
+  .btn-sms  { background:#5BAD4E; color:#fff; }
+  .btn-sms:hover  { background:#4a9640; }
+  .btn-wa   { background:#25D366; color:#fff; }
+  .btn-wa:hover   { background:#1aab56; }
+  .btn-action { border-radius:9px; padding:6px 14px; font-size:.8rem; font-weight:700; display:inline-flex; align-items:center; gap:5px; cursor:pointer; transition:background .18s,transform .1s; border:none; outline:none; }
+  .btn-action:active { transform:scale(.96); }
+  .btn-action:disabled { opacity:.4; cursor:not-allowed; }
+
+  /* Checkbox custom */
+  .cb-check { accent-color:var(--navy); width:16px; height:16px; cursor:pointer; }
+
+  /* Status pill for done/partial */
+  .status-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div id="topbar" class="surface border-b bdr sticky top-0 z-30 shadow-sm">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-4 flex-wrap">
+
+    <!-- Left: Settings -->
+    <button id="openSettings" class="flex items-center gap-2 px-3 py-2 rounded-xl font-display font-700 text-sm hover:bg-[var(--surface2)] transition" style="color:var(--navy)">
+      <i data-lucide="settings" class="w-5 h-5"></i>
+      <span class="hidden sm:inline font-semibold">Settings</span>
+    </button>
+
+    <!-- Brand -->
+    <div class="flex items-center gap-2 mr-auto">
+      <span class="font-display font-900 text-xl" style="color:var(--navy)">College</span>
+      <span class="font-display font-900 text-xl" style="color:var(--green)">Buddy</span>
+      <span class="pill" style="background:var(--navy);color:#fff;">Outreach</span>
+    </div>
+
+    <!-- Status -->
+    <div id="statusBar" class="flex items-center gap-3 flex-wrap text-sm">
+      <div class="flex gap-3 items-center">
+        <span class="muted font-medium">Total</span>
+        <span id="st-total" class="font-display font-800 text-base" style="color:var(--navy)">0</span>
+      </div>
+      <div class="flex gap-3 items-center">
+        <span class="muted font-medium">Call</span>
+        <span id="st-call"  class="font-display font-800 text-base" style="color:#2563eb">0</span>
+      </div>
+      <div class="flex gap-3 items-center">
+        <span class="muted font-medium">SMS</span>
+        <span id="st-sms"   class="font-display font-800 text-base" style="color:var(--green)">0</span>
+      </div>
+      <div class="flex gap-3 items-center">
+        <span class="muted font-medium">WA</span>
+        <span id="st-wa"    class="font-display font-800 text-base" style="color:#25D366">0</span>
+      </div>
+    </div>
+
+    <!-- Theme + Download -->
+    <button id="toggleTheme" class="p-2 rounded-xl hover:bg-[var(--surface2)] transition" title="Toggle theme">
+      <i data-lucide="moon" id="themeIcon" class="w-5 h-5" style="color:var(--muted)"></i>
+    </button>
+    <button id="downloadBtn" class="btn-action" style="background:var(--navy);color:#fff;padding:8px 16px;border-radius:10px;font-size:.83rem;" title="Download Report">
+      <i data-lucide="download" class="w-4 h-4"></i>
+      <span>Report</span>
+    </button>
+  </div>
+
+  <!-- Progress bar -->
+  <div class="h-1.5 w-full" style="background:var(--border)">
+    <div id="progressBar" class="prog-fill h-full" style="background:var(--green);width:0%"></div>
+  </div>
+</div>
+
+<!-- FILTER BAR -->
+<div id="filterBar" class="surface2 border-b bdr hidden">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap gap-4 items-start">
+    <!-- City filter -->
+    <div>
+      <div class="text-xs font-display font-700 uppercase tracking-widest muted mb-2">City</div>
+      <div id="cityFilters" class="flex flex-wrap gap-2"></div>
+    </div>
+    <!-- Course filter -->
+    <div>
+      <div class="text-xs font-display font-700 uppercase tracking-widest muted mb-2">Course</div>
+      <div id="courseFilters" class="flex flex-wrap gap-2"></div>
+    </div>
+    <!-- Button visibility -->
+    <div class="ml-auto">
+      <div class="text-xs font-display font-700 uppercase tracking-widest muted mb-2">Show Buttons</div>
+      <div class="flex gap-3">
+        <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+          <input type="checkbox" id="showCall" class="cb-check" checked> Call
+        </label>
+        <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+          <input type="checkbox" id="showSMS" class="cb-check" checked> SMS
+        </label>
+        <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+          <input type="checkbox" id="showWA" class="cb-check" checked> WhatsApp
+        </label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN CONTACTS GRID -->
+<main class="max-w-6xl mx-auto px-4 py-6">
+  <div id="emptyState" class="flex flex-col items-center justify-center py-24 gap-4">
+    <div class="w-20 h-20 rounded-2xl flex items-center justify-center" style="background:var(--surface);border:2px dashed var(--border)">
+      <i data-lucide="upload-cloud" class="w-10 h-10" style="color:var(--muted)"></i>
+    </div>
+    <p class="font-display font-700 text-lg" style="color:var(--muted)">No contacts yet</p>
+    <p class="text-sm muted">Open Settings and upload a CSV to get started</p>
+    <button id="openSettings2" class="btn-action mt-2" style="background:var(--navy);color:#fff;padding:10px 22px;border-radius:12px;">
+      <i data-lucide="settings" class="w-4 h-4"></i> Open Settings
+    </button>
+  </div>
+  <div id="contactGrid" class="grid gap-4 hidden" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))"></div>
+</main>
+
+<!-- =================== SETTINGS MODAL =================== -->
+<div id="settingsModal" class="fixed inset-0 z-50 modal-bg hidden flex items-center justify-center p-4">
+  <div class="surface rounded-2xl shadow-2xl w-full max-w-md p-6 relative" style="border:1px solid var(--border)">
+    <button id="closeSettings" class="absolute top-4 right-4 p-1.5 rounded-lg hover:bg-[var(--surface2)] transition">
+      <i data-lucide="x" class="w-5 h-5 muted"></i>
+    </button>
+    <h2 class="font-display font-800 text-xl mb-5" style="color:var(--navy)">Settings</h2>
+
+    <!-- Upload -->
+    <div class="mb-5">
+      <label class="text-xs font-display font-700 uppercase tracking-widest muted block mb-2">Upload CSV</label>
+      <div class="text-xs muted mb-2">Columns: <strong>Number, Name, Course, City</strong></div>
+      <label for="csvUpload" class="flex items-center gap-3 p-4 rounded-xl cursor-pointer transition hover:border-[var(--navy)]"
+        style="border:2px dashed var(--border);background:var(--surface2)">
+        <i data-lucide="file-text" class="w-6 h-6" style="color:var(--navy)"></i>
+        <span class="text-sm font-medium" id="csvLabel">Choose CSV file…</span>
+      </label>
+      <input type="file" id="csvUpload" accept=".csv" class="hidden"/>
+    </div>
+
+    <!-- WA Message -->
+    <div class="mb-4">
+      <label class="text-xs font-display font-700 uppercase tracking-widest muted block mb-2">WhatsApp Message Template</label>
+      <textarea id="waMsgInput" rows="3" placeholder="Hi {name}, this is College Buddy reaching out…"
+        class="w-full rounded-xl p-3 text-sm outline-none resize-none"
+        style="background:var(--surface2);border:1px solid var(--border);color:var(--text)"></textarea>
+      <div class="text-xs muted mt-1">Use <code>{name}</code>, <code>{course}</code>, <code>{city}</code></div>
+    </div>
+
+    <!-- SMS Message -->
+    <div class="mb-5">
+      <label class="text-xs font-display font-700 uppercase tracking-widest muted block mb-2">SMS Message Template</label>
+      <textarea id="smsMsgInput" rows="3" placeholder="Hi {name}, we have exciting updates for you…"
+        class="w-full rounded-xl p-3 text-sm outline-none resize-none"
+        style="background:var(--surface2);border:1px solid var(--border);color:var(--text)"></textarea>
+      <div class="text-xs muted mt-1">Use <code>{name}</code>, <code>{course}</code>, <code>{city}</code></div>
+    </div>
+
+    <button id="saveSettings" class="w-full py-2.5 rounded-xl font-display font-700 text-sm transition"
+      style="background:var(--navy);color:#fff;">
+      Save Settings
+    </button>
+  </div>
+</div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────────
+const LS = {
+  get: k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } },
+  set: (k,v) => localStorage.setItem(k, JSON.stringify(v))
+};
+let contacts  = LS.get('cb_contacts')  || [];
+let log       = LS.get('cb_log')       || [];   // {sr, name, number, action, ts}
+let waMsg     = LS.get('cb_wa_msg')    || 'Hi {name}, this is College Buddy reaching out. We have great news for students of {course} from {city}!';
+let smsMsg    = LS.get('cb_sms_msg')   || 'Hi {name}, this is College Buddy! We have updates for {course} students.';
+
+let cityFilters   = new Set();
+let courseFilters = new Set();
+let showCall      = true, showSMS = true, showWA = true;
+let currentCardIdx = 0;
+let autoScrollTimer = null;
+
+// ─── INIT ─────────────────────────────────────────────────
+lucide.createIcons();
+applyTheme(localStorage.getItem('cb_theme') || 'light');
+loadSettingsUI();
+renderAll();
+
+// ─── THEME ────────────────────────────────────────────────
+function applyTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('cb_theme', t);
+  const icon = document.getElementById('themeIcon');
+  icon.setAttribute('data-lucide', t === 'dark' ? 'sun' : 'moon');
+  lucide.createIcons();
+}
+document.getElementById('toggleTheme').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  applyTheme(cur === 'dark' ? 'light' : 'dark');
+});
+
+// ─── SETTINGS MODAL ───────────────────────────────────────
+function loadSettingsUI() {
+  document.getElementById('waMsgInput').value  = waMsg;
+  document.getElementById('smsMsgInput').value = smsMsg;
+}
+document.getElementById('openSettings').addEventListener('click', openModal);
+document.getElementById('openSettings2')?.addEventListener('click', openModal);
+document.getElementById('closeSettings').addEventListener('click', closeModal);
+document.getElementById('settingsModal').addEventListener('click', e => { if(e.target===e.currentTarget) closeModal(); });
+function openModal()  { document.getElementById('settingsModal').classList.remove('hidden'); }
+function closeModal() { document.getElementById('settingsModal').classList.add('hidden'); }
+
+document.getElementById('csvUpload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  document.getElementById('csvLabel').textContent = file.name;
+  Papa.parse(file, {
+    header: true,
+    skipEmptyLines: true,
+    complete: r => {
+      contacts = r.data.map((row, i) => ({
+        sr: i + 1,
+        number: (row.Number || row.number || '').toString().trim(),
+        name:   (row.Name   || row.name   || 'Unknown').trim(),
+        course: (row.Course || row.course || '').trim(),
+        city:   (row.City   || row.city   || '').trim(),
+      })).filter(c => c.number);
+      log = [];
+      LS.set('cb_contacts', contacts);
+      LS.set('cb_log', log);
+      currentCardIdx = 0;
+      renderAll();
+    }
+  });
+});
+
+document.getElementById('saveSettings').addEventListener('click', () => {
+  waMsg  = document.getElementById('waMsgInput').value.trim()  || waMsg;
+  smsMsg = document.getElementById('smsMsgInput').value.trim() || smsMsg;
+  LS.set('cb_wa_msg', waMsg);
+  LS.set('cb_sms_msg', smsMsg);
+  closeModal();
+});
+
+// ─── RENDER ALL ───────────────────────────────────────────
+function renderAll() {
+  buildFilters();
+  renderCards();
+  updateStatus();
+}
+
+// ─── FILTER LOGIC ─────────────────────────────────────────
+function buildFilters() {
+  if (!contacts.length) return;
+  document.getElementById('filterBar').classList.remove('hidden');
+
+  const cities   = [...new Set(contacts.map(c => c.city).filter(Boolean))].sort();
+  const courses  = [...new Set(contacts.map(c => c.course).filter(Boolean))].sort();
+
+  // init sets
+  if (!cityFilters.size  && cities.length)   cities.forEach(c => cityFilters.add(c));
+  if (!courseFilters.size && courses.length)  courses.forEach(c => courseFilters.add(c));
+
+  const renderGroup = (containerId, items, activeSet) => {
+    const el = document.getElementById(containerId);
+    el.innerHTML = '';
+    items.forEach(item => {
+      const on = activeSet.has(item);
+      const btn = document.createElement('button');
+      btn.textContent = item;
+      btn.className = 'pill text-xs font-600 cursor-pointer transition border';
+      btn.style.cssText = on
+        ? `background:var(--navy);color:#fff;border-color:var(--navy);`
+        : `background:var(--surface);color:var(--muted);border-color:var(--border);`;
+      btn.addEventListener('click', () => {
+        if (activeSet.has(item)) activeSet.delete(item); else activeSet.add(item);
+        renderAll();
+      });
+      el.appendChild(btn);
+    });
+  };
+  renderGroup('cityFilters',   cities,  cityFilters);
+  renderGroup('courseFilters', courses, courseFilters);
+}
+
+// checkbox visibility
+['showCall','showSMS','showWA'].forEach(id => {
+  document.getElementById(id).addEventListener('change', e => {
+    if (id==='showCall') showCall = e.target.checked;
+    if (id==='showSMS')  showSMS  = e.target.checked;
+    if (id==='showWA')   showWA   = e.target.checked;
+    renderCards();
+  });
+});
+
+function filteredContacts() {
+  return contacts.filter(c =>
+    (cityFilters.size   ? cityFilters.has(c.city)     : true) &&
+    (courseFilters.size ? courseFilters.has(c.course) : true)
+  );
+}
+
+// ─── CARD RENDER ──────────────────────────────────────────
+function renderCards() {
+  const grid = document.getElementById('contactGrid');
+  const empty = document.getElementById('emptyState');
+  const list  = filteredContacts();
+
+  if (!list.length) {
+    grid.classList.add('hidden');
+    empty.classList.remove('hidden');
+    return;
+  }
+  grid.classList.remove('hidden');
+  empty.classList.add('hidden');
+
+  grid.innerHTML = '';
+  list.forEach((c, idx) => {
+    const actions = getActions(c);
+    const card = document.createElement('div');
+    card.className = 'card-anim surface rounded-2xl p-4 flex flex-col gap-3';
+    card.style.cssText = `border:1px solid var(--border);box-shadow:var(--card-shadow);animation-delay:${idx*0.03}s;`;
+    card.id = `card-${c.sr}`;
+
+    // Status dots
+    const done = actions.filter(a => hasLog(c, a)).length;
+    const total = actions.length;
+    const pct = total ? Math.round(done/total*100) : 0;
+
+    card.innerHTML = `
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-xs muted font-600 mb-0.5">#${c.sr}</div>
+          <div class="font-display font-800 text-lg leading-tight" style="color:var(--text)">${esc(c.name)}</div>
+          <div class="text-sm muted font-500 mt-0.5">${esc(c.number)}</div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-xs muted mb-1">${pct}% done</div>
+          <div class="flex gap-1 justify-end">
+            ${actions.map(a => `<span class="status-dot" style="background:${hasLog(c,a) ? actionColor(a) : 'var(--border)'}"></span>`).join('')}
+          </div>
+        </div>
+      </div>
+      <div class="flex gap-1 flex-wrap">
+        ${c.course ? `<span class="pill" style="background:var(--surface2);color:var(--navy);border:1px solid var(--border)">${esc(c.course)}</span>` : ''}
+        ${c.city   ? `<span class="pill" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border)">${esc(c.city)}</span>`   : ''}
+      </div>
+      <div class="flex gap-2 flex-wrap mt-1">
+        ${showCall ? `<button class="btn-action btn-call" onclick="doAction(${c.sr},'call')">
+          <i data-lucide="phone" class="w-3.5 h-3.5"></i> Call
+        </button>` : ''}
+        ${showSMS  ? `<button class="btn-action btn-sms"  onclick="doAction(${c.sr},'sms')">
+          <i data-lucide="message-square" class="w-3.5 h-3.5"></i> SMS
+        </button>` : ''}
+        ${showWA   ? `<button class="btn-action btn-wa"   onclick="doAction(${c.sr},'wa')">
+          <i data-lucide="message-circle" class="w-3.5 h-3.5"></i> WhatsApp
+        </button>` : ''}
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+  lucide.createIcons();
+
+  // auto-scroll to current card
+  scrollToCard(currentCardIdx, list);
+}
+
+function getActions(c) {
+  const a = [];
+  if (showCall) a.push('call');
+  if (showSMS)  a.push('sms');
+  if (showWA)   a.push('wa');
+  return a;
+}
+
+function hasLog(c, action) {
+  return log.some(l => l.sr===c.sr && l.action===action);
+}
+
+function actionColor(a) {
+  return a==='call' ? '#2563eb' : a==='sms' ? '#5BAD4E' : '#25D366';
+}
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── ACTIONS ─────────────────────────────────────────────
+function doAction(sr, action) {
+  const c = contacts.find(x => x.sr===sr);
+  if (!c) return;
+
+  // open appropriate link
+  const num = c.number.replace(/\D/g,'');
+  let url;
+  if (action==='call') url = `tel:${num}`;
+  else if (action==='sms') {
+    const msg = fillTemplate(smsMsg, c);
+    url = `sms:${num}?body=${encodeURIComponent(msg)}`;
+  } else {
+    const msg = fillTemplate(waMsg, c);
+    url = `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
+  }
+  window.open(url, '_blank');
+
+  // log it
+  const existing = log.find(l => l.sr===sr && l.action===action);
+  if (!existing) {
+    log.push({ sr, name: c.name, number: c.number, course: c.course, city: c.city, action, ts: new Date().toISOString() });
+  } else {
+    existing.ts = new Date().toISOString(); // update timestamp
+  }
+  LS.set('cb_log', log);
+  updateStatus();
+
+  // advance to next card after action
+  const list = filteredContacts();
+  const idx  = list.findIndex(x => x.sr===sr);
+  if (idx !== -1) {
+    const actions = getActions(c);
+    const allDone = actions.every(a => log.some(l => l.sr===sr && l.action===a));
+    if (allDone && idx < list.length - 1) {
+      currentCardIdx = idx + 1;
+      scrollToCard(currentCardIdx, list);
+    }
+  }
+
+  // re-render to update dots
+  renderCards();
+}
+
+function fillTemplate(tpl, c) {
+  return tpl
+    .replace(/\{name\}/gi, c.name)
+    .replace(/\{course\}/gi, c.course)
+    .replace(/\{city\}/gi, c.city)
+    .replace(/\{number\}/gi, c.number);
+}
+
+function scrollToCard(idx, list) {
+  if (!list || !list.length) return;
+  const c = list[idx];
+  if (!c) return;
+  const el = document.getElementById(`card-${c.sr}`);
+  if (el) {
+    el.scrollIntoView({ behavior:'smooth', block:'center' });
+    // highlight briefly
+    el.style.boxShadow = `0 0 0 2.5px var(--navy), var(--card-shadow)`;
+    setTimeout(() => { el.style.boxShadow = ''; }, 1200);
+  }
+}
+
+// ─── STATUS BAR ───────────────────────────────────────────
+function updateStatus() {
+  const list = filteredContacts();
+  document.getElementById('st-total').textContent = list.length;
+  document.getElementById('st-call').textContent  = [...new Set(log.filter(l=>l.action==='call').map(l=>l.sr))].length;
+  document.getElementById('st-sms').textContent   = [...new Set(log.filter(l=>l.action==='sms' ).map(l=>l.sr))].length;
+  document.getElementById('st-wa').textContent    = [...new Set(log.filter(l=>l.action==='wa'  ).map(l=>l.sr))].length;
+
+  // progress = contacts where ALL visible actions are done
+  const total = list.length;
+  let done = 0;
+  list.forEach(c => {
+    const actions = getActions(c);
+    if (actions.length && actions.every(a => log.some(l=>l.sr===c.sr&&l.action===a))) done++;
+  });
+  const pct = total ? Math.round(done/total*100) : 0;
+  document.getElementById('progressBar').style.width = pct + '%';
+}
+
+// ─── DOWNLOAD REPORT ──────────────────────────────────────
+document.getElementById('downloadBtn').addEventListener('click', downloadReport);
+
+function downloadReport() {
+  if (!log.length) {
+    alert('No actions recorded yet. Start reaching out to students first!');
+    return;
+  }
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
+
+  // Title
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(18);
+  doc.setTextColor(27,60,110);
+  doc.text('College Buddy – Outreach Report', 14, 16);
+
+  doc.setFontSize(9);
+  doc.setFont('helvetica','normal');
+  doc.setTextColor(100,100,100);
+  doc.text(`Generated: ${new Date().toLocaleString()}   |   Total contacts: ${contacts.length}`, 14, 23);
+
+  // Summary
+  const callCount = [...new Set(log.filter(l=>l.action==='call').map(l=>l.sr))].length;
+  const smsCount  = [...new Set(log.filter(l=>l.action==='sms' ).map(l=>l.sr))].length;
+  const waCount   = [...new Set(log.filter(l=>l.action==='wa'  ).map(l=>l.sr))].length;
+  doc.setFontSize(10);
+  doc.setTextColor(27,60,110);
+  doc.text(`Calls: ${callCount}   SMS: ${smsCount}   WhatsApp: ${waCount}`, 14, 30);
+
+  // Table
+  const rows = log.sort((a,b)=>new Date(a.ts)-new Date(b.ts)).map(l => [
+    l.sr,
+    l.name,
+    l.number,
+    l.course,
+    l.city,
+    l.action.toUpperCase(),
+    new Date(l.ts).toLocaleString()
+  ]);
+
+  doc.autoTable({
+    startY: 35,
+    head: [['Sr.','Name','Number','Course','City','Action','Timestamp']],
+    body: rows,
+    headStyles: { fillColor:[27,60,110], textColor:255, fontStyle:'bold', fontSize:9 },
+    bodyStyles: { fontSize:8.5 },
+    alternateRowStyles: { fillColor:[240,244,249] },
+    columnStyles: { 0:{cellWidth:12}, 5:{cellWidth:22, halign:'center'} },
+    margin: { left:14, right:14 },
+    styles: { overflow:'ellipsize' }
+  });
+
+  doc.save('CollegeBuddy_Report.pdf');
+}
+</script>
+</body>
+</html>
