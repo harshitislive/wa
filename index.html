@@ -817,7 +817,7 @@ function fullRender(){
   const list = filteredContacts();
   const showVS = contacts.length > 0;
 
-  document.getElementById('filterBar').style.display = contacts.length ? '' : 'none';
+  document.getElementById('filterBar').style.display = contacts.length ? 'block' : 'none';
   document.getElementById('vsWrap').style.display     = (showVS && list.length) ? '' : 'none';
   document.getElementById('empty').style.display      = (!contacts.length || !list.length) ? 'flex' : 'none';
 
