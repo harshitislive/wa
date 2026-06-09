@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>College Buddy – Outreach</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.7.1/jspdf.plugin.autotable.min.js"></script>
+<style>
+/* ─── VARS ─────────────────────────────────── */
+:root{
+  --bg:#eef2f7;
+  --surface:#ffffff;
+  --surface2:#f4f7fb;
+  --border:#dde3ef;
+  --text:#0b1a30;
+  --text2:#374151;
+  --muted:#5a6a85;
+  --navy:#1B3C6E;
+  --green:#4fa83d;
+  --sh:0 2px 10px rgba(27,60,110,.10);
+  --card-done-bg:#f0fdf4;
+  --card-done-border:#86efac;
+}
+[data-theme="dark"]{
+  --bg:#0b1422;
+  --surface:#131f35;
+  --surface2:#192840;
+  --border:#243352;
+  --text:#e6edf8;
+  --text2:#b8c8e0;
+  --muted:#7b93b5;
+  --sh:0 2px 14px rgba(0,0,0,.5);
+  --card-done-bg:#0d2318;
+  --card-done-border:#16a34a;
+}
+/* ─── RESET ─────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;transition:background .2s,color .2s}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:9px}
+/* ─── TOPBAR ─────────────────────────────────── */
+#topbar{
+  background:var(--surface);border-bottom:1.5px solid var(--border);
+  position:relative;z-index:40;box-shadow:0 1px 8px rgba(0,0,0,.07);
+  flex-shrink:0;
+}
+.tb-row{max-width:1200px;margin:0 auto;padding:9px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* ─── TOPBAR BUTTONS ─────────────────────────── */
+.tbtn{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 15px;
+  border:none;border-radius:10px;font-size:.83rem;font-weight:700;
+  cursor:pointer;outline:none;font-family:'DM Sans',sans-serif;
+  transition:filter .15s,transform .1s;
+}
+.tbtn:active{transform:scale(.95)}
+.tbtn:hover{filter:brightness(1.07)}
+/* ─── STAT SQUARES ─────────────────────────── */
+.sq{
+  width:50px;height:50px;border-radius:10px;display:flex;align-items:center;
+  justify-content:center;font-family:'Nunito',sans-serif;font-weight:900;
+  font-size:1.3rem;border:2px solid;line-height:1;flex-shrink:0;
+}
+/* ─── PROGRESS ─────────────────────────────── */
+#prog{height:3px;background:var(--border)}
+#progFill{height:100%;background:var(--green);width:0%;transition:width .4s ease}
+/* ─── FILTER BAR ─────────────────────────────── */
+#filterBar{
+  background:var(--surface2);border-bottom:1.5px solid var(--border);
+  flex-shrink:0;
+}
+.fb-row{max-width:1200px;margin:0 auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.filter-btn{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 13px;
+  border:1.5px solid var(--border);border-radius:8px;
+  background:var(--surface);color:var(--text2);
+  font-size:.82rem;font-weight:600;cursor:pointer;
+  outline:none;font-family:'DM Sans',sans-serif;
+  transition:border-color .15s,background .15s;
+}
+.filter-btn:hover,.filter-btn.active{border-color:var(--navy);color:var(--navy)}
+.fbadge{
+  background:var(--navy);color:#fff;border-radius:99px;
+  font-size:.63rem;font-weight:800;padding:1px 7px;line-height:1.6;
+}
+.vsep{width:1px;height:22px;background:var(--border)}
+.ck{accent-color:var(--navy);width:15px;height:15px;cursor:pointer;flex-shrink:0}
+label.chklbl{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;cursor:pointer;color:var(--text2)}
+/* ─── MAIN SCROLL ─────────────────────────── */
+#layout{display:flex;flex-direction:column;height:100vh}
+#mainScroll{flex:1;overflow-y:auto;padding:16px;position:relative}
+/* ─── VIRTUAL SCROLL ─────────────────────────── */
+#vsOuter{position:relative;width:100%} /* height set by JS */
+#vsInner{position:absolute;inset:0}   /* cards positioned absolutely inside */
+/* ─── CARDS ─────────────────────────────────── */
+.card{
+  position:absolute;
+  background:var(--surface);
+  border:1.5px solid var(--border);
+  border-radius:13px;
+  padding:13px 14px;
+  box-shadow:var(--sh);
+  transition:border-color .2s,background .2s,box-shadow .2s;
+  overflow:hidden;
+}
+.card.done{
+  background:var(--card-done-bg);
+  border-color:var(--card-done-border);
+}
+.card.done .card-name{color:var(--green) !important}
+/* ─── CARD INTERNALS ─────────────────────────── */
+.card-row1{display:flex;align-items:center;gap:10px;min-width:0}
+.card-info{flex:1;min-width:0}
+.card-sr{font-size:.67rem;font-weight:700;color:var(--muted);line-height:1;margin-bottom:2px}
+.card-name{font-family:'Nunito',sans-serif;font-weight:900;font-size:1rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.card-num{font-size:.77rem;color:var(--muted);font-weight:500;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.tag{border-radius:99px;font-size:.65rem;font-weight:700;padding:2px 8px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis}
+.card-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+/* ─── ACTION BUTTONS ─────────────────────────── */
+.abtn{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:8px 16px;
+  border:none;border-radius:9px;
+  font-size:.78rem;font-weight:700;
+  cursor:pointer;outline:none;font-family:'DM Sans',sans-serif;
+  transition:filter .13s,transform .1s;
+}
+.abtn:active{transform:scale(.94)}
+.abtn:hover{filter:brightness(1.1)}
+.abtn-call{background:#2563eb;color:#fff}
+.abtn-sms {background:#4fa83d;color:#fff}
+.abtn-wa  {background:#25D366;color:#fff}
+/* done tick overlay on buttons */
+.abtn.done-btn{opacity:.55;position:relative}
+.abtn.done-btn::after{content:'✓';position:absolute;top:-5px;right:-5px;background:#16a34a;color:#fff;border-radius:99px;font-size:.6rem;width:14px;height:14px;display:flex;align-items:center;justify-content:center;font-weight:900}
+/* ─── EMPTY STATE ─────────────────────────── */
+#emptyBox{display:none;flex-direction:column;align-items:center;justify-content:center;padding:80px 16px;gap:14px}
+/* ─── MODALS ─────────────────────────────── */
+.modal-bg{
+  position:fixed;inset:0;z-index:200;
+  background:rgba(0,0,0,.55);backdrop-filter:blur(4px);
+  display:none;align-items:center;justify-content:center;padding:16px;
+}
+.modal-box{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:16px;box-shadow:0 16px 56px rgba(0,0,0,.3);
+  width:100%;position:relative;max-height:90vh;
+  display:flex;flex-direction:column;
+}
+.mhead{
+  padding:15px 18px;border-bottom:1.5px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-shrink:0;
+}
+.mhead h3{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.05rem;color:var(--navy)}
+.mbody{padding:15px 18px;overflow-y:auto;flex:1}
+.mfoot{padding:11px 18px;border-top:1.5px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-shrink:0}
+.xbtn{
+  width:28px;height:28px;border-radius:7px;border:none;
+  background:var(--surface2);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;color:var(--muted);
+}
+.xbtn:hover{background:var(--border)}
+/* ─── FILTER MODAL ─────────────────────────── */
+.fm-search{
+  width:100%;padding:8px 12px;border-radius:9px;
+  border:1.5px solid var(--border);background:var(--surface2);
+  color:var(--text);font-size:.85rem;outline:none;
+  font-family:'DM Sans',sans-serif;margin-bottom:10px;
+}
+.fm-search:focus{border-color:var(--navy)}
+.fm-selall{
+  display:flex;align-items:center;gap:8px;padding:8px 10px;
+  border-radius:8px;cursor:pointer;font-weight:700;font-size:.85rem;
+  border-bottom:1.5px solid var(--border);margin-bottom:4px;padding-bottom:10px;
+  color:var(--text);
+}
+.fm-item{
+  display:flex;align-items:center;gap:8px;padding:6px 10px;
+  border-radius:7px;cursor:pointer;font-size:.84rem;
+  transition:background .1s;color:var(--text2);
+  user-select:none;
+}
+.fm-item:hover{background:var(--surface2)}
+.fm-list{max-height:320px;overflow-y:auto}
+.fm-count{margin-left:auto;font-size:.72rem;color:var(--muted);font-weight:700}
+/* ─── SETTINGS MODAL ─────────────────────────── */
+.inp{
+  width:100%;border-radius:9px;padding:9px 12px;font-size:.85rem;outline:none;resize:none;
+  background:var(--surface2);border:1.5px solid var(--border);
+  color:var(--text);font-family:'DM Sans',sans-serif;transition:border-color .15s;
+}
+.inp:focus{border-color:var(--navy)}
+.lbl{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:5px;display:block}
+</style>
+</head>
+<body>
+<div id="layout">
+
+<!-- ══════════ TOP BAR ══════════ -->
+<div id="topbar">
+  <div class="tb-row">
+    <button class="tbtn" id="btnSettings" style="background:var(--navy);color:#fff">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Settings
+    </button>
+    <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+      <div class="sq" id="stTotal" title="Total contacts" style="color:var(--navy);border-color:var(--navy);background:rgba(27,60,110,.08)">0</div>
+      <div class="sq" id="stCall"  title="Called"         style="color:#2563eb;border-color:#2563eb;background:rgba(37,99,235,.08)">0</div>
+      <div class="sq" id="stSms"   title="SMS sent"       style="color:#4fa83d;border-color:#4fa83d;background:rgba(79,168,61,.08)">0</div>
+      <div class="sq" id="stWa"    title="WhatsApp sent"  style="color:#25D366;border-color:#25D366;background:rgba(37,211,102,.08)">0</div>
+    </div>
+    <button class="tbtn" id="btnTheme" style="background:var(--surface2);color:var(--muted);padding:8px 10px">
+      <svg id="themeIco" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+    <button class="tbtn" id="btnReport" style="background:var(--green);color:#fff">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Report
+    </button>
+  </div>
+  <div id="prog"><div id="progFill"></div></div>
+</div>
+
+<!-- ══════════ FILTER BAR ══════════ -->
+<div id="filterBar">
+  <div class="fb-row">
+    <button class="filter-btn" id="btnCityFilter">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      City <span class="fbadge" id="cityBadge">All</span>
+    </button>
+    <button class="filter-btn" id="btnCourseFilter">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      Course <span class="fbadge" id="courseBadge">All</span>
+    </button>
+    <div class="vsep"></div>
+    <label class="chklbl"><input type="checkbox" class="ck" id="chkCall" checked> Call</label>
+    <label class="chklbl"><input type="checkbox" class="ck" id="chkSms"  checked> SMS</label>
+    <label class="chklbl"><input type="checkbox" class="ck" id="chkWa"   checked> WA</label>
+    <span id="visCount" style="margin-left:auto;font-size:.78rem;color:var(--muted);font-weight:600"></span>
+  </div>
+</div>
+
+<!-- ══════════ MAIN SCROLL ══════════ -->
+<div id="mainScroll">
+  <!-- empty state -->
+  <div id="emptyBox">
+    <div style="width:66px;height:66px;border-radius:14px;border:2px dashed var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="color:var(--muted)"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+    </div>
+    <p style="font-family:Nunito,sans-serif;font-weight:800;font-size:1rem;color:var(--muted)">No contacts loaded</p>
+    <p style="font-size:.83rem;color:var(--muted)">Open Settings → upload a CSV</p>
+    <button class="tbtn" id="btnSettings2" style="background:var(--navy);color:#fff;margin-top:4px">Open Settings</button>
+  </div>
+  <!-- virtual scroll outer -->
+  <div id="vsOuter" style="display:none">
+    <div id="vsInner"></div>
+  </div>
+</div>
+
+</div><!-- #layout -->
+
+<!-- ══════════ SETTINGS MODAL ══════════ -->
+<div class="modal-bg" id="modalSettings">
+  <div class="modal-box" style="max-width:430px">
+    <div class="mhead">
+      <h3>Settings</h3>
+      <button class="xbtn" id="closeSettings"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="mbody" style="display:flex;flex-direction:column;gap:15px">
+      <div>
+        <span class="lbl">Upload CSV</span>
+        <div style="font-size:.74rem;color:var(--muted);margin-bottom:8px">Columns: <strong style="color:var(--text2)">Number, Name, Course, City</strong></div>
+        <label for="csvUpload" style="display:flex;align-items:center;gap:12px;padding:13px;border-radius:10px;border:2px dashed var(--border);background:var(--surface2);cursor:pointer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--navy);flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          <span id="csvLabel" style="font-size:.84rem;font-weight:600;color:var(--text2)">Choose CSV file…</span>
+        </label>
+        <input type="file" id="csvUpload" accept=".csv" style="display:none"/>
+      </div>
+      <div>
+        <span class="lbl">WhatsApp Message</span>
+        <textarea class="inp" id="inpWa" rows="3" placeholder="Hi {name}, this is College Buddy…"></textarea>
+        <div style="font-size:.71rem;color:var(--muted);margin-top:4px">Variables: <code>{name}</code> <code>{course}</code> <code>{city}</code></div>
+      </div>
+      <div>
+        <span class="lbl">SMS Message</span>
+        <textarea class="inp" id="inpSms" rows="3" placeholder="Hi {name}, we have updates…"></textarea>
+        <div style="font-size:.71rem;color:var(--muted);margin-top:4px">Variables: <code>{name}</code> <code>{course}</code> <code>{city}</code></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="tbtn" id="saveSettings" style="background:var(--navy);color:#fff;padding:9px 24px">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ CITY MODAL ══════════ -->
+<div class="modal-bg" id="modalCity">
+  <div class="modal-box" style="max-width:360px">
+    <div class="mhead">
+      <h3>City Filter</h3>
+      <button class="xbtn" id="closeCityModal"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="mbody">
+      <input type="text" class="fm-search" id="citySearch" placeholder="Search city…" autocomplete="off"/>
+      <div class="fm-selall" id="citySelAllRow">
+        <input type="checkbox" class="ck" id="cityAllChk">
+        <span style="font-weight:700;color:var(--text)">Select All</span>
+        <span class="fm-count" id="citySelCount"></span>
+      </div>
+      <div class="fm-list" id="cityList"></div>
+    </div>
+    <div class="mfoot">
+      <button class="tbtn" id="applyCityFilter" style="background:var(--navy);color:#fff;padding:8px 22px">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ COURSE MODAL ══════════ -->
+<div class="modal-bg" id="modalCourse">
+  <div class="modal-box" style="max-width:360px">
+    <div class="mhead">
+      <h3>Course Filter</h3>
+      <button class="xbtn" id="closeCourseModal"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="mbody">
+      <input type="text" class="fm-search" id="courseSearch" placeholder="Search course…" autocomplete="off"/>
+      <div class="fm-selall" id="courseSelAllRow">
+        <input type="checkbox" class="ck" id="courseAllChk">
+        <span style="font-weight:700;color:var(--text)">Select All</span>
+        <span class="fm-count" id="courseSelCount"></span>
+      </div>
+      <div class="fm-list" id="courseList"></div>
+    </div>
+    <div class="mfoot">
+      <button class="tbtn" id="applyCourseFilter" style="background:var(--navy);color:#fff;padding:8px 22px">Apply</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ════════════════════════════════════════════════════════
+   STORAGE
+════════════════════════════════════════════════════════ */
+const LS={
+  get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){console.warn(e)}}
+};
+
+/* ════════════════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════════════════ */
+let contacts  = LS.get('cb_contacts') || [];
+let log       = LS.get('cb_log')      || [];
+let waMsg     = LS.get('cb_wa_msg')   || 'Hi {name}, this is College Buddy reaching out. We have great news for {course} students from {city}!';
+let smsMsg    = LS.get('cb_sms_msg')  || 'Hi {name}, this is College Buddy! Updates for {course} students.';
+
+let allCities  = [];
+let allCourses = [];
+let selCities  = new Set();
+let selCourses = new Set();
+
+let showCall=true, showSms=true, showWa=true;
+let logSet   = new Set();   // "sr:action"
+let currentIdx = 0;
+
+/* ════════════════════════════════════════════════════════
+   VIRTUAL SCROLL  – index-based, no row ambiguity
+════════════════════════════════════════════════════════ */
+const mainScroll = document.getElementById('mainScroll');
+const vsOuter    = document.getElementById('vsOuter');
+const vsInner    = document.getElementById('vsInner');
+
+// Layout cache
+let vsItems      = [];   // current filtered list
+let vsColCount   = 3;
+let vsColW       = 0;
+let vsCardH      = 0;    // measured once
+let vsGap        = 14;
+let vsRendered   = new Map(); // index → DOM element
+let vsRafPending = false;
+
+const CARD_H_EST = 148; // initial estimate px
+
+function vsLayout(){
+  const w = vsOuter.offsetWidth || window.innerWidth - 32;
+  const minCard = 280;
+  vsColCount = Math.max(1, Math.floor((w + vsGap) / (minCard + vsGap)));
+  vsColW     = Math.floor((w - (vsColCount - 1) * vsGap) / vsColCount);
+  vsCardH    = vsCardH || CARD_H_EST;
+}
+
+function vsTotalH(){
+  const rows = Math.ceil(vsItems.length / vsColCount);
+  return rows * (vsCardH + vsGap);
+}
+
+function vsRowOf(i)  { return Math.floor(i / vsColCount); }
+function vsColOf(i)  { return i % vsColCount; }
+function vsTopOf(i)  { return vsRowOf(i) * (vsCardH + vsGap); }
+function vsLeftOf(i) { return vsColOf(i) * (vsColW + vsGap); }
+
+function vsSetHeight(){
+  vsOuter.style.height = vsTotalH() + 'px';
+}
+
+function vsSchedule(){
+  if(vsRafPending) return;
+  vsRafPending = true;
+  requestAnimationFrame(()=>{ vsRafPending=false; _vsPaint(); });
+}
+
+function _vsPaint(){
+  const scrollTop = mainScroll.scrollTop;
+  const vpH       = mainScroll.clientHeight;
+  const BUFFER    = vsCardH * 2;
+
+  const startY = scrollTop - BUFFER;
+  const endY   = scrollTop + vpH + BUFFER;
+
+  // which indices are in viewport?
+  const firstRow = Math.max(0, Math.floor(startY / (vsCardH + vsGap)));
+  const lastRow  = Math.floor(endY  / (vsCardH + vsGap));
+  const firstIdx = firstRow * vsColCount;
+  const lastIdx  = Math.min(vsItems.length - 1, (lastRow + 1) * vsColCount - 1);
+
+  const needed = new Set();
+  for(let i = firstIdx; i <= lastIdx; i++) needed.add(i);
+
+  // remove out-of-range
+  vsRendered.forEach((el, i)=>{
+    if(!needed.has(i)){
+      el.remove();
+      vsRendered.delete(i);
+    }
+  });
+
+  // add needed
+  needed.forEach(i=>{
+    if(vsRendered.has(i)) return; // already rendered
+    const c   = vsItems[i];
+    const el  = buildCard(c);
+    el.style.top   = vsTopOf(i) + 'px';
+    el.style.left  = vsLeftOf(i) + 'px';
+    el.style.width = vsColW + 'px';
+    vsInner.appendChild(el);
+    vsRendered.set(i, el);
+  });
+
+  // measure real card height once
+  if(vsCardH === CARD_H_EST && vsRendered.size > 0){
+    const el = vsRendered.values().next().value;
+    const h  = el.offsetHeight;
+    if(h > 10 && h !== vsCardH){
+      vsCardH = h;
+      // reposition all rendered
+      vsRendered.forEach((el2, i2)=>{
+        el2.style.top = vsTopOf(i2)+'px';
+      });
+      vsSetHeight();
+    }
+  }
+}
+
+function vsRebuild(){
+  // clear
+  vsInner.innerHTML = '';
+  vsRendered.clear();
+  vsItems = filteredContacts();
+  vsLayout();
+  vsSetHeight();
+  if(vsItems.length) vsSchedule();
+}
+
+/* ════════════════════════════════════════════════════════
+   SVG ICONS (inline, no dependency)
+════════════════════════════════════════════════════════ */
+const I_PHONE = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 11.69 19a19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+const I_SMS   = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+const I_WA    = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+
+/* ════════════════════════════════════════════════════════
+   CARD BUILDER
+════════════════════════════════════════════════════════ */
+function getVisActs(){ const a=[]; if(showCall)a.push('call'); if(showSms)a.push('sms'); if(showWa)a.push('wa'); return a; }
+
+function isContactDone(c){
+  const acts = getVisActs();
+  return acts.length > 0 && acts.every(a => logSet.has(c.sr+':'+a));
+}
+
+function buildCard(c){
+  const acts = getVisActs();
+  const done = isContactDone(c);
+
+  const el  = document.createElement('div');
+  el.className = 'card' + (done ? ' done' : '');
+  el.id = 'card-'+c.sr;
+
+  // build buttons
+  let btnsHtml = '';
+  acts.forEach(a=>{
+    const acted = logSet.has(c.sr+':'+a);
+    let cls, ico, lbl;
+    if(a==='call')      { cls='abtn-call'; ico=I_PHONE; lbl='Call'; }
+    else if(a==='sms')  { cls='abtn-sms';  ico=I_SMS;   lbl='SMS'; }
+    else                { cls='abtn-wa';   ico=I_WA;    lbl='WhatsApp'; }
+    btnsHtml += `<button class="abtn ${cls}${acted?' done-btn':''}" onclick="doAction(${c.sr},'${a}')">${ico} ${lbl}</button>`;
+  });
+
+  el.innerHTML =
+    `<div class="card-row1">
+       <div class="card-info">
+         <div class="card-sr">#${c.sr}</div>
+         <div class="card-name">${esc(c.name)}</div>
+         <div class="card-num">${esc(c.number)}</div>
+       </div>
+       ${done ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4fa83d" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+     </div>
+     <div class="card-tags">
+       ${c.course ? `<span class="tag">${esc(c.course)}</span>` : ''}
+       ${c.city   ? `<span class="tag">${esc(c.city)}</span>`   : ''}
+     </div>
+     <div class="card-btns">${btnsHtml}</div>`;
+  return el;
+}
+
+/* ════════════════════════════════════════════════════════
+   ACTIONS
+════════════════════════════════════════════════════════ */
+function doAction(sr, action){
+  const c = contacts.find(x=>x.sr===sr);
+  if(!c) return;
+  const num = c.number.replace(/\D/g,'');
+  let url;
+  if(action==='call')     url='tel:'+num;
+  else if(action==='sms') url='sms:'+num+'?body='+encodeURIComponent(fillTpl(smsMsg,c));
+  else                    url='https://wa.me/'+num+'?text='+encodeURIComponent(fillTpl(waMsg,c));
+  window.open(url,'_blank');
+
+  // update log
+  const ex = log.find(l=>l.sr===sr&&l.action===action);
+  if(!ex) log.push({sr,name:c.name,number:c.number,course:c.course,city:c.city,action,ts:new Date().toISOString()});
+  else    ex.ts = new Date().toISOString();
+  LS.set('cb_log', log);
+  rebuildLogSet();
+  updateStatus();
+
+  // patch this card in-place (rebuild the element)
+  const idx = vsItems.findIndex(x=>x.sr===sr);
+  if(idx !== -1 && vsRendered.has(idx)){
+    const oldEl = vsRendered.get(idx);
+    const newEl = buildCard(c);
+    newEl.style.top   = oldEl.style.top;
+    newEl.style.left  = oldEl.style.left;
+    newEl.style.width = oldEl.style.width;
+    oldEl.replaceWith(newEl);
+    vsRendered.set(idx, newEl);
+  }
+
+  // auto-advance when fully done
+  if(isContactDone(c) && idx < vsItems.length - 1){
+    currentIdx = idx + 1;
+    scrollToIdx(currentIdx);
+  }
+}
+
+function scrollToIdx(idx){
+  const row = vsRowOf(idx);
+  const top = row * (vsCardH + vsGap);
+  mainScroll.scrollTo({top: Math.max(0, top - 60), behavior:'smooth'});
+  setTimeout(()=>{
+    const el = vsRendered.get(idx);
+    if(el){ el.style.outline='2.5px solid var(--navy)'; setTimeout(()=>{el.style.outline=''},1100); }
+  }, 380);
+}
+
+function fillTpl(tpl,c){
+  return tpl.replace(/\{name\}/gi,c.name).replace(/\{course\}/gi,c.course)
+            .replace(/\{city\}/gi,c.city).replace(/\{number\}/gi,c.number);
+}
+
+/* ════════════════════════════════════════════════════════
+   LOG SET (fast O(1) lookup)
+════════════════════════════════════════════════════════ */
+function rebuildLogSet(){ logSet = new Set(log.map(l=>l.sr+':'+l.action)); }
+
+/* ════════════════════════════════════════════════════════
+   FILTERING
+════════════════════════════════════════════════════════ */
+function filteredContacts(){
+  return contacts.filter(c=>{
+    const cOk = !selCities.size  || selCities.has(c.city);
+    const rOk = !selCourses.size || selCourses.has(c.course);
+    return cOk && rOk;
+  });
+}
+
+/* ════════════════════════════════════════════════════════
+   STATUS BAR
+════════════════════════════════════════════════════════ */
+function updateStatus(){
+  const list = vsItems.length ? vsItems : filteredContacts();
+  document.getElementById('stTotal').textContent = list.length;
+  document.getElementById('stCall').textContent  = new Set(log.filter(l=>l.action==='call').map(l=>l.sr)).size;
+  document.getElementById('stSms').textContent   = new Set(log.filter(l=>l.action==='sms').map(l=>l.sr)).size;
+  document.getElementById('stWa').textContent    = new Set(log.filter(l=>l.action==='wa' ).map(l=>l.sr)).size;
+  const acts = getVisActs();
+  let done=0; list.forEach(c=>{ if(acts.length && acts.every(a=>logSet.has(c.sr+':'+a))) done++; });
+  document.getElementById('progFill').style.width = (list.length ? Math.round(done/list.length*100):0)+'%';
+  document.getElementById('visCount').textContent = list.length + ' contacts';
+}
+
+/* ════════════════════════════════════════════════════════
+   BADGES
+════════════════════════════════════════════════════════ */
+function updateBadges(){
+  const cAll = selCities.size === allCities.length;
+  const rAll = selCourses.size === allCourses.length;
+  document.getElementById('cityBadge').textContent   = cAll ? 'All' : selCities.size;
+  document.getElementById('courseBadge').textContent = rAll ? 'All' : selCourses.size;
+  document.getElementById('btnCityFilter').classList.toggle('active', !cAll);
+  document.getElementById('btnCourseFilter').classList.toggle('active', !rAll);
+}
+
+/* ════════════════════════════════════════════════════════
+   FULL RENDER
+════════════════════════════════════════════════════════ */
+let renderTimer;
+function scheduleRender(){ clearTimeout(renderTimer); renderTimer=setTimeout(fullRender,40); }
+
+function fullRender(){
+  rebuildLogSet();
+  const hasData = contacts.length > 0;
+  const list    = filteredContacts();
+
+  document.getElementById('filterBar').style.display = hasData ? 'block' : 'none';
+  document.getElementById('emptyBox').style.display   = (!hasData || !list.length) ? 'flex' : 'none';
+  document.getElementById('vsOuter').style.display    = (hasData && list.length)   ? 'block' : 'none';
+
+  if(hasData && list.length) vsRebuild();
+  updateStatus();
+  updateBadges();
+}
+
+/* ════════════════════════════════════════════════════════
+   REINDEX (after CSV load)
+════════════════════════════════════════════════════════ */
+function reindexAll(){
+  allCities  = [...new Set(contacts.map(c=>c.city).filter(Boolean))].sort();
+  allCourses = [...new Set(contacts.map(c=>c.course).filter(Boolean))].sort();
+  // default: all selected
+  selCities  = new Set(allCities);
+  selCourses = new Set(allCourses);
+}
+
+/* ════════════════════════════════════════════════════════
+   THEME
+════════════════════════════════════════════════════════ */
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  localStorage.setItem('cb_theme',t);
+  const ico = document.getElementById('themeIco');
+  ico.innerHTML = t==='dark'
+    ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
+    : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+}
+applyTheme(localStorage.getItem('cb_theme')||'light');
+document.getElementById('btnTheme').addEventListener('click',()=>{
+  applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
+});
+
+/* ════════════════════════════════════════════════════════
+   MODAL HELPERS
+════════════════════════════════════════════════════════ */
+function openM(id){ document.getElementById(id).style.display='flex'; }
+function closeM(id){ document.getElementById(id).style.display='none'; }
+['modalSettings','modalCity','modalCourse'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',e=>{ if(e.target===e.currentTarget) closeM(id); });
+});
+
+/* ════════════════════════════════════════════════════════
+   SETTINGS MODAL
+════════════════════════════════════════════════════════ */
+document.getElementById('btnSettings').addEventListener('click',()=>{
+  document.getElementById('inpWa').value  = waMsg;
+  document.getElementById('inpSms').value = smsMsg;
+  openM('modalSettings');
+});
+document.getElementById('btnSettings2').addEventListener('click',()=>{
+  document.getElementById('inpWa').value  = waMsg;
+  document.getElementById('inpSms').value = smsMsg;
+  openM('modalSettings');
+});
+document.getElementById('closeSettings').addEventListener('click',()=>closeM('modalSettings'));
+document.getElementById('saveSettings').addEventListener('click',()=>{
+  const wa=document.getElementById('inpWa').value.trim();
+  const sm=document.getElementById('inpSms').value.trim();
+  if(wa)  { waMsg=wa;   LS.set('cb_wa_msg',waMsg);   }
+  if(sm)  { smsMsg=sm;  LS.set('cb_sms_msg',smsMsg); }
+  closeM('modalSettings');
+});
+
+document.getElementById('csvUpload').addEventListener('change',function(e){
+  const file=e.target.files[0]; if(!file) return;
+  document.getElementById('csvLabel').textContent = file.name;
+  Papa.parse(file,{
+    header:true,skipEmptyLines:true,
+    complete(r){
+      contacts = r.data.map((row,i)=>({
+        sr:     i+1,
+        number: String(row.Number||row.number||'').trim(),
+        name:   String(row.Name  ||row.name  ||'Unknown').trim(),
+        course: String(row.Course||row.course||'').trim(),
+        city:   String(row.City  ||row.city  ||'').trim()
+      })).filter(c=>c.number);
+      log=[]; vsCardH=0;
+      LS.set('cb_contacts',contacts);
+      LS.set('cb_log',log);
+      currentIdx=0;
+      reindexAll();
+      fullRender();
+    }
+  });
+});
+
+/* ════════════════════════════════════════════════════════
+   CITY FILTER MODAL
+════════════════════════════════════════════════════════ */
+let tmpCities = new Set();
+
+document.getElementById('btnCityFilter').addEventListener('click',()=>{
+  tmpCities = new Set(selCities);
+  document.getElementById('citySearch').value='';
+  renderCityList('');
+  openM('modalCity');
+});
+document.getElementById('closeCityModal').addEventListener('click',()=>closeM('modalCity'));
+document.getElementById('citySearch').addEventListener('input',function(){ renderCityList(this.value); });
+
+document.getElementById('cityAllChk').addEventListener('change',function(){
+  const q=document.getElementById('citySearch').value.toLowerCase();
+  const vis=allCities.filter(v=>v.toLowerCase().includes(q));
+  vis.forEach(v=>{ if(this.checked) tmpCities.add(v); else tmpCities.delete(v); });
+  renderCityList(document.getElementById('citySearch').value);
+});
+
+document.getElementById('applyCityFilter').addEventListener('click',()=>{
+  selCities=new Set(tmpCities);
+  LS.set('cb_sel_cities',[...selCities]);
+  closeM('modalCity');
+  scheduleRender();
+  updateBadges();
+});
+
+function renderCityList(query){
+  const q   = query.toLowerCase();
+  const vis = allCities.filter(v=>v.toLowerCase().includes(q));
+  const list= document.getElementById('cityList');
+  list.innerHTML='';
+  vis.forEach(city=>{
+    const on=tmpCities.has(city);
+    const lbl=document.createElement('label');
+    lbl.className='fm-item';
+    lbl.innerHTML=`<input type="checkbox" class="ck" ${on?'checked':''}><span>${esc(city)}</span>`;
+    lbl.querySelector('input').addEventListener('change',function(){
+      if(this.checked) tmpCities.add(city); else tmpCities.delete(city);
+      updateCityMeta(query);
+    });
+    list.appendChild(lbl);
+  });
+  updateCityMeta(query);
+}
+function updateCityMeta(query){
+  const q  = query!==undefined ? query.toLowerCase() : document.getElementById('citySearch').value.toLowerCase();
+  const vis= allCities.filter(v=>v.toLowerCase().includes(q));
+  const allOn = vis.length>0 && vis.every(v=>tmpCities.has(v));
+  const chk   = document.getElementById('cityAllChk');
+  chk.checked       = allOn;
+  chk.indeterminate = !allOn && vis.some(v=>tmpCities.has(v));
+  document.getElementById('citySelCount').textContent = tmpCities.size+' / '+allCities.length+' selected';
+}
+
+/* ════════════════════════════════════════════════════════
+   COURSE FILTER MODAL
+════════════════════════════════════════════════════════ */
+let tmpCourses = new Set();
+
+document.getElementById('btnCourseFilter').addEventListener('click',()=>{
+  tmpCourses = new Set(selCourses);
+  document.getElementById('courseSearch').value='';
+  renderCourseList('');
+  openM('modalCourse');
+});
+document.getElementById('closeCourseModal').addEventListener('click',()=>closeM('modalCourse'));
+document.getElementById('courseSearch').addEventListener('input',function(){ renderCourseList(this.value); });
+
+document.getElementById('courseAllChk').addEventListener('change',function(){
+  const q=document.getElementById('courseSearch').value.toLowerCase();
+  const vis=allCourses.filter(v=>v.toLowerCase().includes(q));
+  vis.forEach(v=>{ if(this.checked) tmpCourses.add(v); else tmpCourses.delete(v); });
+  renderCourseList(document.getElementById('courseSearch').value);
+});
+
+document.getElementById('applyCourseFilter').addEventListener('click',()=>{
+  selCourses=new Set(tmpCourses);
+  LS.set('cb_sel_courses',[...selCourses]);
+  closeM('modalCourse');
+  scheduleRender();
+  updateBadges();
+});
+
+function renderCourseList(query){
+  const q   = query.toLowerCase();
+  const vis = allCourses.filter(v=>v.toLowerCase().includes(q));
+  const list= document.getElementById('courseList');
+  list.innerHTML='';
+  vis.forEach(course=>{
+    const on=tmpCourses.has(course);
+    const lbl=document.createElement('label');
+    lbl.className='fm-item';
+    lbl.innerHTML=`<input type="checkbox" class="ck" ${on?'checked':''}><span>${esc(course)}</span>`;
+    lbl.querySelector('input').addEventListener('change',function(){
+      if(this.checked) tmpCourses.add(course); else tmpCourses.delete(course);
+      updateCourseMeta(query);
+    });
+    list.appendChild(lbl);
+  });
+  updateCourseMeta(query);
+}
+function updateCourseMeta(query){
+  const q  = query!==undefined ? query.toLowerCase() : document.getElementById('courseSearch').value.toLowerCase();
+  const vis= allCourses.filter(v=>v.toLowerCase().includes(q));
+  const allOn= vis.length>0 && vis.every(v=>tmpCourses.has(v));
+  const chk  = document.getElementById('courseAllChk');
+  chk.checked       = allOn;
+  chk.indeterminate = !allOn && vis.some(v=>tmpCourses.has(v));
+  document.getElementById('courseSelCount').textContent = tmpCourses.size+' / '+allCourses.length+' selected';
+}
+
+/* ════════════════════════════════════════════════════════
+   CHECKBOX TOGGLES
+════════════════════════════════════════════════════════ */
+document.getElementById('chkCall').addEventListener('change',e=>{ showCall=e.target.checked; vsCardH=0; scheduleRender(); });
+document.getElementById('chkSms' ).addEventListener('change',e=>{ showSms =e.target.checked; vsCardH=0; scheduleRender(); });
+document.getElementById('chkWa'  ).addEventListener('change',e=>{ showWa  =e.target.checked; vsCardH=0; scheduleRender(); });
+
+/* ════════════════════════════════════════════════════════
+   SCROLL + RESIZE
+════════════════════════════════════════════════════════ */
+mainScroll.addEventListener('scroll', vsSchedule, {passive:true});
+
+if(window.ResizeObserver){
+  new ResizeObserver(()=>{
+    const newCols = Math.max(1, Math.floor((vsOuter.offsetWidth + vsGap) / (280 + vsGap)));
+    if(newCols !== vsColCount){
+      vsColCount = newCols;
+      vsColW = Math.floor((vsOuter.offsetWidth - (vsColCount-1)*vsGap) / vsColCount);
+      // reposition all
+      vsRendered.forEach((el,i)=>{
+        el.style.top   = vsTopOf(i)+'px';
+        el.style.left  = vsLeftOf(i)+'px';
+        el.style.width = vsColW+'px';
+      });
+      vsSetHeight();
+    }
+  }).observe(mainScroll);
+}
+
+/* ════════════════════════════════════════════════════════
+   REPORT
+════════════════════════════════════════════════════════ */
+document.getElementById('btnReport').addEventListener('click',()=>{
+  if(!log.length){ alert('No actions recorded yet.'); return; }
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  doc.setFont('helvetica','bold'); doc.setFontSize(17); doc.setTextColor(27,60,110);
+  doc.text('College Buddy – Outreach Report',14,15);
+  doc.setFontSize(8.5); doc.setFont('helvetica','normal'); doc.setTextColor(110,110,110);
+  doc.text('Generated: '+new Date().toLocaleString()+'   |   Total: '+contacts.length,14,22);
+  const cC=new Set(log.filter(l=>l.action==='call').map(l=>l.sr)).size;
+  const sC=new Set(log.filter(l=>l.action==='sms').map(l=>l.sr)).size;
+  const wC=new Set(log.filter(l=>l.action==='wa' ).map(l=>l.sr)).size;
+  doc.setFontSize(9); doc.setTextColor(27,60,110);
+  doc.text('Calls: '+cC+'   SMS: '+sC+'   WhatsApp: '+wC,14,29);
+  const rows=log.slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts)).map(l=>[
+    l.sr,l.name,l.number,l.course,l.city,l.action.toUpperCase(),new Date(l.ts).toLocaleString()
+  ]);
+  doc.autoTable({
+    startY:34,
+    head:[['Sr.','Name','Number','Course','City','Action','Timestamp']],
+    body:rows,
+    headStyles:{fillColor:[27,60,110],textColor:255,fontStyle:'bold',fontSize:8.5},
+    bodyStyles:{fontSize:8},
+    alternateRowStyles:{fillColor:[240,245,252]},
+    columnStyles:{0:{cellWidth:12},5:{cellWidth:22,halign:'center'}},
+    margin:{left:14,right:14},
+    styles:{overflow:'ellipsize'}
+  });
+  doc.save('CollegeBuddy_Report.pdf');
+});
+
+/* ════════════════════════════════════════════════════════
+   UTILS
+════════════════════════════════════════════════════════ */
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* ════════════════════════════════════════════════════════
+   BOOT
+════════════════════════════════════════════════════════ */
+rebuildLogSet();
+if(contacts.length){
+  reindexAll();
+  // restore saved filter selections
+  const sc=LS.get('cb_sel_cities');
+  const sr=LS.get('cb_sel_courses');
+  if(sc && sc.length) selCities  = new Set(sc.filter(v=>allCities.includes(v)));
+  if(sr && sr.length) selCourses = new Set(sr.filter(v=>allCourses.includes(v)));
+  if(!selCities.size)  selCities  = new Set(allCities);
+  if(!selCourses.size) selCourses = new Set(allCourses);
+  fullRender();
+} else {
+  document.getElementById('filterBar').style.display = 'none';
+  document.getElementById('vsOuter').style.display   = 'none';
+  document.getElementById('emptyBox').style.display  = 'flex';
+  updateStatus();
+}
+</script>
+</body>
+</html>
