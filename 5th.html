@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>College Buddy – Outreach</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.7.1/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root{
+  --bg:#eef2f7; --surface:#fff; --surface2:#f4f7fb; --border:#dde3ef;
+  --text:#0b1a30; --text2:#374151; --muted:#5a6a85;
+  --navy:#1B3C6E; --green:#4fa83d;
+  --sh:0 2px 10px rgba(27,60,110,.10);
+  --done-bg:#f0fdf4; --done-border:#86efac;
+}
+[data-theme="dark"]{
+  --bg:#0b1422; --surface:#131f35; --surface2:#192840; --border:#243352;
+  --text:#e6edf8; --text2:#b8c8e0; --muted:#7b93b5;
+  --sh:0 2px 14px rgba(0,0,0,.5);
+  --done-bg:#0d2318; --done-border:#16a34a;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;transition:background .2s,color .2s}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:9px}
+
+/* ── layout ── */
+#layout{display:flex;flex-direction:column;height:100vh}
+
+/* ── topbar ── */
+#topbar{background:var(--surface);border-bottom:1.5px solid var(--border);flex-shrink:0;box-shadow:0 1px 8px rgba(0,0,0,.06)}
+.tb-row{max-width:1200px;margin:0 auto;padding:9px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tbtn{display:inline-flex;align-items:center;gap:6px;padding:8px 15px;border:none;border-radius:10px;font-size:.83rem;font-weight:700;cursor:pointer;outline:none;font-family:'DM Sans',sans-serif;transition:filter .15s,transform .1s}
+.tbtn:active{transform:scale(.95)}
+.tbtn:hover{filter:brightness(1.07)}
+
+/* ── stat squares ── */
+.sq{width:50px;height:50px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-family:'Nunito',sans-serif;font-weight:900;font-size:1.3rem;border:2px solid;line-height:1;flex-shrink:0}
+
+/* ── progress ── */
+#prog{height:3px;background:var(--border)}
+#progFill{height:100%;background:var(--green);width:0%;transition:width .4s ease}
+
+/* ── filter bar ── */
+#filterBar{background:var(--surface2);border-bottom:1.5px solid var(--border);flex-shrink:0;display:none}
+.fb-row{max-width:1200px;margin:0 auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.filter-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text2);font-size:.82rem;font-weight:600;cursor:pointer;outline:none;font-family:'DM Sans',sans-serif;transition:border-color .15s}
+.filter-btn:hover,.filter-btn.active{border-color:var(--navy);color:var(--navy)}
+.fbadge{background:var(--navy);color:#fff;border-radius:99px;font-size:.63rem;font-weight:800;padding:1px 7px;line-height:1.6}
+.vsep{width:1px;height:22px;background:var(--border)}
+.ck{accent-color:var(--navy);width:15px;height:15px;cursor:pointer;flex-shrink:0}
+label.chklbl{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;cursor:pointer;color:var(--text2)}
+
+/* ── main scroll ── */
+#mainScroll{flex:1;overflow-y:auto;padding:16px;position:relative}
+
+/* ── virtual scroll ── */
+#vsOuter{position:relative;width:100%;display:none}
+#vsInner{position:absolute;top:0;left:0;right:0}
+
+/* ── cards ── */
+.card{
+  position:absolute;
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:13px;padding:13px 14px;box-shadow:var(--sh);
+  transition:border-color .25s,background .25s;
+  overflow:hidden;will-change:transform;
+}
+.card.done{background:var(--done-bg);border-color:var(--done-border)}
+.card.done .cname{color:var(--green)!important}
+
+/* card layout: single row */
+.crow{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.cinfo{flex:1;min-width:0}
+.csr{font-size:.65rem;font-weight:700;color:var(--muted);line-height:1;margin-bottom:1px}
+.cname{font-family:'Nunito',sans-serif;font-weight:900;font-size:1rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.cnum{font-size:.76rem;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctags{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.ctag{border-radius:99px;font-size:.64rem;font-weight:700;padding:2px 8px;background:var(--surface2);border:1px solid var(--border);color:var(--text2);white-space:nowrap}
+.cbtns{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+.cdone-ico{flex-shrink:0;margin-top:2px}
+
+/* ── action buttons ── */
+.abtn{display:inline-flex;align-items:center;gap:5px;padding:8px 16px;border:none;border-radius:9px;font-size:.78rem;font-weight:700;cursor:pointer;outline:none;font-family:'DM Sans',sans-serif;transition:filter .13s,transform .1s;position:relative}
+.abtn:active{transform:scale(.94)}
+.abtn:hover{filter:brightness(1.1)}
+.abtn-call{background:#2563eb;color:#fff}
+.abtn-sms {background:#4fa83d;color:#fff}
+.abtn-wa  {background:#25D366;color:#fff}
+.abtn.acted{opacity:.5}
+.abtn.acted::after{content:'✓';position:absolute;top:-5px;right:-5px;background:#16a34a;color:#fff;border-radius:99px;font-size:.58rem;width:13px;height:13px;display:flex;align-items:center;justify-content:center;font-weight:900}
+
+/* ── empty state ── */
+#emptyBox{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 16px;gap:14px}
+
+/* ── modals ── */
+.modal-bg{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.55);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:16px}
+.modal-box{background:var(--surface);border:1.5px solid var(--border);border-radius:16px;box-shadow:0 16px 56px rgba(0,0,0,.3);width:100%;max-height:90vh;display:flex;flex-direction:column}
+.mhead{padding:15px 18px;border-bottom:1.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.mhead h3{font-family:'Nunito',sans-serif;font-weight:900;font-size:1.05rem;color:var(--navy)}
+.mbody{padding:15px 18px;overflow-y:auto;flex:1}
+.mfoot{padding:11px 18px;border-top:1.5px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-shrink:0}
+.xbtn{width:28px;height:28px;border-radius:7px;border:none;background:var(--surface2);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.xbtn:hover{background:var(--border)}
+.fm-search{width:100%;padding:8px 12px;border-radius:9px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text);font-size:.85rem;outline:none;font-family:'DM Sans',sans-serif;margin-bottom:10px}
+.fm-search:focus{border-color:var(--navy)}
+.fm-selall{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-weight:700;font-size:.85rem;border-bottom:1.5px solid var(--border);margin-bottom:4px;padding-bottom:10px;color:var(--text)}
+.fm-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:7px;font-size:.84rem;transition:background .1s;color:var(--text2);user-select:none;cursor:pointer}
+.fm-item:hover{background:var(--surface2)}
+.fm-list{max-height:320px;overflow-y:auto}
+.fm-count{margin-left:auto;font-size:.72rem;color:var(--muted);font-weight:700}
+.inp{width:100%;border-radius:9px;padding:9px 12px;font-size:.85rem;outline:none;resize:none;background:var(--surface2);border:1.5px solid var(--border);color:var(--text);font-family:'DM Sans',sans-serif}
+.inp:focus{border-color:var(--navy)}
+.lbl{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:5px;display:block}
+</style>
+</head>
+<body>
+<div id="layout">
+
+<!-- TOP BAR -->
+<div id="topbar">
+  <div class="tb-row">
+    <button class="tbtn" id="btnSettings" style="background:var(--navy);color:#fff">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Settings
+    </button>
+    <div style="display:flex;align-items:center;gap:8px;margin-left:auto">
+      <div class="sq" id="stTotal" title="Total" style="color:var(--navy);border-color:var(--navy);background:rgba(27,60,110,.08)">0</div>
+      <div class="sq" id="stCall"  title="Called" style="color:#2563eb;border-color:#2563eb;background:rgba(37,99,235,.08)">0</div>
+      <div class="sq" id="stSms"   title="SMS" style="color:#4fa83d;border-color:#4fa83d;background:rgba(79,168,61,.08)">0</div>
+      <div class="sq" id="stWa"    title="WhatsApp" style="color:#25D366;border-color:#25D366;background:rgba(37,211,102,.08)">0</div>
+    </div>
+    <button class="tbtn" id="btnTheme" style="background:var(--surface2);color:var(--muted);padding:8px 10px">
+      <svg id="themeIco" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
+    <button class="tbtn" id="btnReport" style="background:var(--green);color:#fff">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Report
+    </button>
+  </div>
+  <div id="prog"><div id="progFill"></div></div>
+</div>
+
+<!-- FILTER BAR -->
+<div id="filterBar">
+  <div class="fb-row">
+    <button class="filter-btn" id="btnCityFilter">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      City <span class="fbadge" id="cityBadge">All</span>
+    </button>
+    <button class="filter-btn" id="btnCourseFilter">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+      Course <span class="fbadge" id="courseBadge">All</span>
+    </button>
+    <div class="vsep"></div>
+    <label class="chklbl"><input type="checkbox" class="ck" id="chkCall" checked> Call</label>
+    <label class="chklbl"><input type="checkbox" class="ck" id="chkSms"  checked> SMS</label>
+    <label class="chklbl"><input type="checkbox" class="ck" id="chkWa"   checked> WA</label>
+    <span id="visCount" style="margin-left:auto;font-size:.78rem;color:var(--muted);font-weight:600"></span>
+  </div>
+</div>
+
+<!-- SCROLL AREA -->
+<div id="mainScroll">
+  <div id="emptyBox" style="display:none">
+    <div style="width:66px;height:66px;border-radius:14px;border:2px dashed var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="color:var(--muted)"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>
+    </div>
+    <p style="font-family:Nunito,sans-serif;font-weight:800;font-size:1rem;color:var(--muted)">No contacts loaded</p>
+    <p style="font-size:.83rem;color:var(--muted)">Open Settings → upload a CSV</p>
+    <button class="tbtn" id="btnSettings2" style="background:var(--navy);color:#fff;margin-top:4px">Open Settings</button>
+  </div>
+  <div id="vsOuter">
+    <div id="vsInner"></div>
+  </div>
+</div>
+
+</div><!-- #layout -->
+
+<!-- SETTINGS MODAL -->
+<div class="modal-bg" id="modalSettings">
+  <div class="modal-box" style="max-width:430px">
+    <div class="mhead">
+      <h3>Settings</h3>
+      <button class="xbtn" id="closeSettings"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="mbody" style="display:flex;flex-direction:column;gap:15px">
+      <div>
+        <span class="lbl">Upload CSV</span>
+        <div style="font-size:.74rem;color:var(--muted);margin-bottom:8px">Columns: <strong style="color:var(--text2)">Sr, Number, Name, Course, City</strong></div>
+        <label for="csvUpload" style="display:flex;align-items:center;gap:12px;padding:13px;border-radius:10px;border:2px dashed var(--border);background:var(--surface2);cursor:pointer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--navy);flex-shrink:0"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+          <span id="csvLabel" style="font-size:.84rem;font-weight:600;color:var(--text2)">Choose CSV file…</span>
+        </label>
+        <input type="file" id="csvUpload" accept=".csv" style="display:none"/>
+      </div>
+      <div>
+        <span class="lbl">WhatsApp Message</span>
+        <textarea class="inp" id="inpWa" rows="3" placeholder="Hi {name}, this is College Buddy…"></textarea>
+        <div style="font-size:.71rem;color:var(--muted);margin-top:4px">Variables: <code>{name}</code> <code>{course}</code> <code>{city}</code></div>
+      </div>
+      <div>
+        <span class="lbl">SMS Message</span>
+        <textarea class="inp" id="inpSms" rows="3" placeholder="Hi {name}, we have updates…"></textarea>
+        <div style="font-size:.71rem;color:var(--muted);margin-top:4px">Variables: <code>{name}</code> <code>{course}</code> <code>{city}</code></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <button class="tbtn" id="saveSettings" style="background:var(--navy);color:#fff;padding:9px 24px">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- CITY MODAL -->
+<div class="modal-bg" id="modalCity">
+  <div class="modal-box" style="max-width:360px">
+    <div class="mhead"><h3>City Filter</h3><button class="xbtn" id="closeCityModal"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="mbody">
+      <input type="text" class="fm-search" id="citySearch" placeholder="Search city…" autocomplete="off"/>
+      <div class="fm-selall"><input type="checkbox" class="ck" id="cityAllChk"><span>Select All</span><span class="fm-count" id="citySelCount"></span></div>
+      <div class="fm-list" id="cityList"></div>
+    </div>
+    <div class="mfoot"><button class="tbtn" id="applyCityFilter" style="background:var(--navy);color:#fff;padding:8px 22px">Apply</button></div>
+  </div>
+</div>
+
+<!-- COURSE MODAL -->
+<div class="modal-bg" id="modalCourse">
+  <div class="modal-box" style="max-width:360px">
+    <div class="mhead"><h3>Course Filter</h3><button class="xbtn" id="closeCourseModal"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button></div>
+    <div class="mbody">
+      <input type="text" class="fm-search" id="courseSearch" placeholder="Search course…" autocomplete="off"/>
+      <div class="fm-selall"><input type="checkbox" class="ck" id="courseAllChk"><span>Select All</span><span class="fm-count" id="courseSelCount"></span></div>
+      <div class="fm-list" id="courseList"></div>
+    </div>
+    <div class="mfoot"><button class="tbtn" id="applyCourseFilter" style="background:var(--navy);color:#fff;padding:8px 22px">Apply</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ── STORAGE ── */
+const LS={
+  get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+
+/* ── DATA ── */
+let contacts  = LS.get('cb_contacts') || [];
+let log       = LS.get('cb_log')      || [];
+let waMsg     = LS.get('cb_wa_msg')   || 'Hi {name}, this is College Buddy reaching out. We have great news for {course} students from {city}!';
+let smsMsg    = LS.get('cb_sms_msg')  || 'Hi {name}, this is College Buddy! Updates for {course} students.';
+
+let allCities=[], allCourses=[];
+let selCities=new Set(), selCourses=new Set();
+let showCall=true, showSms=true, showWa=true;
+
+/* ── LOG SET (O(1) lookup: "sr:action") ── */
+let logSet = new Set();
+function rebuildLogSet(){ logSet = new Set(log.map(l=>l.sr+':'+l.action)); }
+
+/* ── ICONS ── */
+const I_PHONE='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2A19.79 19.79 0 0 1 11.69 19a19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+const I_SMS  ='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+const I_WA   ='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+const I_CHECK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4fa83d" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" class="cdone-ico"><polyline points="20 6 9 17 4 12"/></svg>';
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function getVisActs(){const a=[];if(showCall)a.push('call');if(showSms)a.push('sms');if(showWa)a.push('wa');return a}
+function isDone(sr){const a=getVisActs();return a.length>0&&a.every(x=>logSet.has(sr+':'+x))}
+
+/* ══════════════════════════════════════════════════
+   VIRTUAL SCROLL — diff-based, no full re-render
+══════════════════════════════════════════════════ */
+const mainScroll = document.getElementById('mainScroll');
+const vsOuter    = document.getElementById('vsOuter');
+const vsInner    = document.getElementById('vsInner');
+
+const GAP = 14;
+const MIN_CARD_W = 280;
+const CARD_H_EST = 148; // initial estimate, measured after first paint
+
+let vsItems    = [];          // current filtered array (changes on filter apply)
+let vsColCount = 3;
+let vsColW     = 0;
+let vsCardH    = CARD_H_EST;  // measured in-place, never reset unless buttons change
+
+// The pool: sr → {el, top, left, width}  — persists across filter changes
+let pool = new Map();         // sr → DOM element
+let vsRafId = null;
+
+function vsComputeLayout(){
+  const w = vsOuter.offsetWidth || window.innerWidth - 32;
+  vsColCount = Math.max(1, Math.floor((w + GAP) / (MIN_CARD_W + GAP)));
+  vsColW = Math.floor((w - (vsColCount-1)*GAP) / vsColCount);
+}
+
+function vsRowOf(i){ return Math.floor(i/vsColCount) }
+function vsTopOf(i){ return vsRowOf(i)*(vsCardH+GAP) }
+function vsLeftOf(i){ return (i%vsColCount)*(vsColW+GAP) }
+function vsTotalH(){ return Math.ceil(vsItems.length/vsColCount)*(vsCardH+GAP) }
+
+function vsSetHeight(){ vsOuter.style.height = vsTotalH()+'px'; vsInner.style.height = vsTotalH()+'px'; }
+
+/* Called only when filter changes OR first load.
+   Does NOT wipe the pool — reuses existing cards. */
+function vsApplyFilter(){
+  vsItems = filteredContacts();
+  vsComputeLayout();
+  vsSetHeight();
+
+  // which SRs are now in the filtered list?
+  const newSrSet = new Set(vsItems.map(c=>c.sr));
+
+  // remove cards whose contact is no longer in filter
+  pool.forEach((el, sr)=>{
+    if(!newSrSet.has(sr)){
+      el.remove();
+      pool.delete(sr);
+    }
+  });
+
+  // reposition cards still in pool (their index may have changed)
+  vsItems.forEach((c,i)=>{
+    if(pool.has(c.sr)){
+      const el = pool.get(c.sr);
+      el.style.top   = vsTopOf(i)+'px';
+      el.style.left  = vsLeftOf(i)+'px';
+      el.style.width = vsColW+'px';
+    }
+  });
+
+  vsPaint();
+}
+
+/* Called on scroll — only adds/removes from DOM based on viewport */
+function vsPaint(){
+  if(vsRafId) return;
+  vsRafId = requestAnimationFrame(()=>{ vsRafId=null; _vsPaint(); });
+}
+
+function _vsPaint(){
+  if(!vsItems.length) return;
+  const scrollTop = mainScroll.scrollTop;
+  const vpH       = mainScroll.clientHeight;
+  const BUFFER    = vsCardH * 2;
+
+  const firstRow = Math.max(0, Math.floor((scrollTop-BUFFER)/(vsCardH+GAP)));
+  const lastRow  = Math.ceil((scrollTop+vpH+BUFFER)/(vsCardH+GAP));
+  const firstIdx = firstRow * vsColCount;
+  const lastIdx  = Math.min(vsItems.length-1, (lastRow+1)*vsColCount-1);
+
+  // which indices should be visible?
+  const needed = new Set();
+  for(let i=firstIdx;i<=lastIdx;i++) needed.add(i);
+
+  // build a reverse map: sr → index (for pool items not yet positioned)
+  const srToIdx = new Map();
+  vsItems.forEach((c,i)=>srToIdx.set(c.sr,i));
+
+  // remove out-of-view cards FROM DOM but keep in pool
+  pool.forEach((el,sr)=>{
+    const i = srToIdx.get(sr);
+    if(i===undefined||!needed.has(i)){
+      el.style.display='none';
+    } else {
+      el.style.display='';
+    }
+  });
+
+  // mount cards that need to be visible but aren't in pool yet
+  needed.forEach(i=>{
+    const c = vsItems[i];
+    if(!c) return;
+    if(!pool.has(c.sr)){
+      const el = buildCard(c);
+      el.style.top   = vsTopOf(i)+'px';
+      el.style.left  = vsLeftOf(i)+'px';
+      el.style.width = vsColW+'px';
+      vsInner.appendChild(el);
+      pool.set(c.sr, el);
+
+      // measure actual height once
+      if(vsCardH===CARD_H_EST){
+        const h = el.offsetHeight;
+        if(h>10 && h!==vsCardH){
+          vsCardH=h;
+          vsSetHeight();
+          // reposition all pool items
+          vsItems.forEach((c2,i2)=>{
+            const el2=pool.get(c2.sr);
+            if(el2){ el2.style.top=vsTopOf(i2)+'px'; el2.style.left=vsLeftOf(i2)+'px'; }
+          });
+        }
+      }
+    } else {
+      pool.get(c.sr).style.display='';
+    }
+  });
+}
+
+/* Full reset — only on initial CSV load */
+function vsFullReset(){
+  pool.forEach(el=>el.remove());
+  pool.clear();
+  vsCardH = CARD_H_EST;
+  vsApplyFilter();
+}
+
+/* ── CARD BUILDER ── */
+function buildCard(c){
+  const el = document.createElement('div');
+  el.className = 'card'+(isDone(c.sr)?' done':'');
+  el.dataset.sr = c.sr;
+
+  const acts = getVisActs();
+  let btns='';
+  acts.forEach(a=>{
+    const acted=logSet.has(c.sr+':'+a);
+    let cls,ico,lbl;
+    if(a==='call'){cls='abtn-call';ico=I_PHONE;lbl='Call'}
+    else if(a==='sms'){cls='abtn-sms';ico=I_SMS;lbl='SMS'}
+    else{cls='abtn-wa';ico=I_WA;lbl='WhatsApp'}
+    btns+=`<button class="abtn ${cls}${acted?' acted':''}" onclick="doAction(${c.sr},'${a}')">${ico} ${lbl}</button>`;
+  });
+
+  el.innerHTML=
+    `<div class="crow">
+       <div class="cinfo">
+         <div class="csr">#${c.sr}</div>
+         <div class="cname">${esc(c.name)}</div>
+         <div class="cnum">${esc(c.number)}</div>
+       </div>
+       ${isDone(c.sr)?I_CHECK:''}
+     </div>
+     <div class="ctags">
+       ${c.course?`<span class="ctag">${esc(c.course)}</span>`:''}
+       ${c.city?`<span class="ctag">${esc(c.city)}</span>`:''}
+     </div>
+     <div class="cbtns">${btns}</div>`;
+  return el;
+}
+
+/* Patch a single card in-place — no rebuild, no DOM thrash */
+function patchCard(sr){
+  const el = pool.get(sr);
+  if(!el) return;
+  const c = contacts.find(x=>x.sr===sr);
+  if(!c) return;
+
+  const done = isDone(sr);
+  // toggle done class
+  el.classList.toggle('done', done);
+
+  // update check icon
+  const crow = el.querySelector('.crow');
+  const oldIco = el.querySelector('.cdone-ico');
+  if(done && !oldIco){ crow.insertAdjacentHTML('beforeend', I_CHECK); }
+  else if(!done && oldIco){ oldIco.remove(); }
+
+  // name color via class (CSS handles it)
+  // update button acted states
+  const btns = el.querySelectorAll('.abtn');
+  const acts = getVisActs();
+  btns.forEach((btn,i)=>{
+    const a = acts[i];
+    if(!a) return;
+    const acted = logSet.has(sr+':'+a);
+    btn.classList.toggle('acted', acted);
+  });
+}
+
+/* ── ACTIONS ── */
+function doAction(sr, action){
+  const c = contacts.find(x=>x.sr===sr);
+  if(!c) return;
+
+  const num = c.number.replace(/\D/g,'');
+  let url;
+  if(action==='call')     url='tel:'+num;
+  else if(action==='sms') url='sms:'+num+'?body='+encodeURIComponent(fillTpl(smsMsg,c));
+  else                    url='https://wa.me/'+num+'?text='+encodeURIComponent(fillTpl(waMsg,c));
+  window.open(url,'_blank');
+
+  // update log
+  const ex=log.find(l=>l.sr===sr&&l.action===action);
+  if(!ex) log.push({sr,name:c.name,number:c.number,course:c.course,city:c.city,action,ts:new Date().toISOString()});
+  else    ex.ts=new Date().toISOString();
+  LS.set('cb_log',log);
+  rebuildLogSet();
+
+  // patch just this card
+  patchCard(sr);
+  updateStatus();
+
+  // auto-advance if fully done
+  if(isDone(sr)){
+    const idx = vsItems.findIndex(x=>x.sr===sr);
+    if(idx!==-1 && idx<vsItems.length-1) scrollToIdx(idx+1);
+  }
+}
+
+function scrollToIdx(idx){
+  const row = Math.floor(idx/vsColCount);
+  const top = row*(vsCardH+GAP);
+  mainScroll.scrollTo({top:Math.max(0,top-60),behavior:'smooth'});
+  setTimeout(()=>{
+    const c=vsItems[idx];
+    if(!c) return;
+    const el=pool.get(c.sr);
+    if(el){el.style.outline='2.5px solid var(--navy)';setTimeout(()=>{el.style.outline=''},1100)}
+  },380);
+}
+
+function fillTpl(tpl,c){
+  return tpl.replace(/\{name\}/gi,c.name).replace(/\{course\}/gi,c.course)
+            .replace(/\{city\}/gi,c.city).replace(/\{number\}/gi,c.number);
+}
+
+/* ── FILTERING ── */
+function filteredContacts(){
+  return contacts.filter(c=>{
+    return (!selCities.size||selCities.has(c.city))&&(!selCourses.size||selCourses.has(c.course));
+  });
+}
+
+/* ── STATUS ── */
+function updateStatus(){
+  const list = vsItems.length ? vsItems : filteredContacts();
+  document.getElementById('stTotal').textContent = list.length;
+  document.getElementById('stCall').textContent  = new Set(log.filter(l=>l.action==='call').map(l=>l.sr)).size;
+  document.getElementById('stSms').textContent   = new Set(log.filter(l=>l.action==='sms').map(l=>l.sr)).size;
+  document.getElementById('stWa').textContent    = new Set(log.filter(l=>l.action==='wa' ).map(l=>l.sr)).size;
+  const acts=getVisActs();
+  let done=0;
+  list.forEach(c=>{if(acts.length&&acts.every(a=>logSet.has(c.sr+':'+a)))done++;});
+  document.getElementById('progFill').style.width=(list.length?Math.round(done/list.length*100):0)+'%';
+  document.getElementById('visCount').textContent=list.length+' contacts';
+}
+
+/* ── BADGES ── */
+function updateBadges(){
+  const cAll=selCities.size===allCities.length;
+  const rAll=selCourses.size===allCourses.length;
+  document.getElementById('cityBadge').textContent  =cAll?'All':selCities.size;
+  document.getElementById('courseBadge').textContent=rAll?'All':selCourses.size;
+  document.getElementById('btnCityFilter').classList.toggle('active',!cAll);
+  document.getElementById('btnCourseFilter').classList.toggle('active',!rAll);
+}
+
+/* ── FULL RENDER (called after filter apply or CSV load) ── */
+function applyAndRender(){
+  rebuildLogSet();
+  const hasData = contacts.length>0;
+  const list    = filteredContacts();
+  document.getElementById('filterBar').style.display = hasData?'block':'none';
+  document.getElementById('emptyBox').style.display  = (!hasData||!list.length)?'flex':'none';
+  document.getElementById('vsOuter').style.display   = (hasData&&list.length)?'block':'none';
+  if(hasData&&list.length) vsApplyFilter();
+  updateStatus();
+  updateBadges();
+}
+
+/* ── REINDEX ── */
+function reindexAll(){
+  allCities  = [...new Set(contacts.map(c=>c.city).filter(Boolean))].sort();
+  allCourses = [...new Set(contacts.map(c=>c.course).filter(Boolean))].sort();
+  selCities  = new Set(allCities);
+  selCourses = new Set(allCourses);
+}
+
+/* ── THEME ── */
+function applyTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  localStorage.setItem('cb_theme',t);
+  const ico=document.getElementById('themeIco');
+  ico.innerHTML=t==='dark'
+    ?'<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
+    :'<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+}
+applyTheme(localStorage.getItem('cb_theme')||'light');
+document.getElementById('btnTheme').addEventListener('click',()=>{
+  applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark');
+});
+
+/* ── MODAL HELPERS ── */
+function openM(id){document.getElementById(id).style.display='flex'}
+function closeM(id){document.getElementById(id).style.display='none'}
+['modalSettings','modalCity','modalCourse'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',e=>{if(e.target===e.currentTarget)closeM(id)});
+});
+
+/* ── SETTINGS ── */
+document.getElementById('btnSettings').addEventListener('click',()=>{
+  document.getElementById('inpWa').value=waMsg;
+  document.getElementById('inpSms').value=smsMsg;
+  openM('modalSettings');
+});
+document.getElementById('btnSettings2').addEventListener('click',()=>{
+  document.getElementById('inpWa').value=waMsg;
+  document.getElementById('inpSms').value=smsMsg;
+  openM('modalSettings');
+});
+document.getElementById('closeSettings').addEventListener('click',()=>closeM('modalSettings'));
+document.getElementById('saveSettings').addEventListener('click',()=>{
+  const wa=document.getElementById('inpWa').value.trim();
+  const sm=document.getElementById('inpSms').value.trim();
+  if(wa){waMsg=wa;LS.set('cb_wa_msg',waMsg)}
+  if(sm){smsMsg=sm;LS.set('cb_sms_msg',smsMsg)}
+  closeM('modalSettings');
+});
+
+/* CSV: accept Sr, Number, Name, Course, City — Sr column takes priority, falls back to row index */
+document.getElementById('csvUpload').addEventListener('change',function(e){
+  const file=e.target.files[0];if(!file)return;
+  document.getElementById('csvLabel').textContent=file.name;
+  Papa.parse(file,{
+    header:true,skipEmptyLines:true,
+    complete(r){
+      contacts=r.data.map((row,i)=>{
+        const rawSr = row.Sr||row.sr||row.SR||row['Sr.']||row['sr.']||'';
+        const sr = parseInt(rawSr,10);
+        return {
+          sr:     (!isNaN(sr)&&sr>0) ? sr : i+1,
+          number: String(row.Number||row.number||'').trim(),
+          name:   String(row.Name  ||row.name  ||'Unknown').trim(),
+          course: String(row.Course||row.course||'').trim(),
+          city:   String(row.City  ||row.city  ||'').trim()
+        };
+      }).filter(c=>c.number);
+      log=[];
+      LS.set('cb_contacts',contacts);
+      LS.set('cb_log',log);
+      reindexAll();
+      vsFullReset();
+      applyAndRender();
+    }
+  });
+});
+
+/* ── CITY FILTER MODAL ── */
+let tmpCities=new Set();
+document.getElementById('btnCityFilter').addEventListener('click',()=>{
+  tmpCities=new Set(selCities);
+  document.getElementById('citySearch').value='';
+  renderCityList('');
+  openM('modalCity');
+});
+document.getElementById('closeCityModal').addEventListener('click',()=>closeM('modalCity'));
+document.getElementById('citySearch').addEventListener('input',function(){renderCityList(this.value)});
+document.getElementById('cityAllChk').addEventListener('change',function(){
+  const q=document.getElementById('citySearch').value.toLowerCase();
+  allCities.filter(v=>v.toLowerCase().includes(q)).forEach(v=>{this.checked?tmpCities.add(v):tmpCities.delete(v)});
+  renderCityList(document.getElementById('citySearch').value);
+});
+document.getElementById('applyCityFilter').addEventListener('click',()=>{
+  selCities=new Set(tmpCities);
+  LS.set('cb_sel_cities',[...selCities]);
+  closeM('modalCity');
+  applyAndRender();
+});
+function renderCityList(query){
+  const q=query.toLowerCase();
+  const vis=allCities.filter(v=>v.toLowerCase().includes(q));
+  const list=document.getElementById('cityList');
+  list.innerHTML='';
+  vis.forEach(city=>{
+    const lbl=document.createElement('label');
+    lbl.className='fm-item';
+    lbl.innerHTML=`<input type="checkbox" class="ck" ${tmpCities.has(city)?'checked':''}><span>${esc(city)}</span>`;
+    lbl.querySelector('input').addEventListener('change',function(){
+      this.checked?tmpCities.add(city):tmpCities.delete(city);
+      updateCityMeta(query);
+    });
+    list.appendChild(lbl);
+  });
+  updateCityMeta(query);
+}
+function updateCityMeta(query){
+  const q=query!==undefined?query.toLowerCase():document.getElementById('citySearch').value.toLowerCase();
+  const vis=allCities.filter(v=>v.toLowerCase().includes(q));
+  const allOn=vis.length>0&&vis.every(v=>tmpCities.has(v));
+  const chk=document.getElementById('cityAllChk');
+  chk.checked=allOn;chk.indeterminate=!allOn&&vis.some(v=>tmpCities.has(v));
+  document.getElementById('citySelCount').textContent=tmpCities.size+' / '+allCities.length+' selected';
+}
+
+/* ── COURSE FILTER MODAL ── */
+let tmpCourses=new Set();
+document.getElementById('btnCourseFilter').addEventListener('click',()=>{
+  tmpCourses=new Set(selCourses);
+  document.getElementById('courseSearch').value='';
+  renderCourseList('');
+  openM('modalCourse');
+});
+document.getElementById('closeCourseModal').addEventListener('click',()=>closeM('modalCourse'));
+document.getElementById('courseSearch').addEventListener('input',function(){renderCourseList(this.value)});
+document.getElementById('courseAllChk').addEventListener('change',function(){
+  const q=document.getElementById('courseSearch').value.toLowerCase();
+  allCourses.filter(v=>v.toLowerCase().includes(q)).forEach(v=>{this.checked?tmpCourses.add(v):tmpCourses.delete(v)});
+  renderCourseList(document.getElementById('courseSearch').value);
+});
+document.getElementById('applyCourseFilter').addEventListener('click',()=>{
+  selCourses=new Set(tmpCourses);
+  LS.set('cb_sel_courses',[...selCourses]);
+  closeM('modalCourse');
+  applyAndRender();
+});
+function renderCourseList(query){
+  const q=query.toLowerCase();
+  const vis=allCourses.filter(v=>v.toLowerCase().includes(q));
+  const list=document.getElementById('courseList');
+  list.innerHTML='';
+  vis.forEach(course=>{
+    const lbl=document.createElement('label');
+    lbl.className='fm-item';
+    lbl.innerHTML=`<input type="checkbox" class="ck" ${tmpCourses.has(course)?'checked':''}><span>${esc(course)}</span>`;
+    lbl.querySelector('input').addEventListener('change',function(){
+      this.checked?tmpCourses.add(course):tmpCourses.delete(course);
+      updateCourseMeta(query);
+    });
+    list.appendChild(lbl);
+  });
+  updateCourseMeta(query);
+}
+function updateCourseMeta(query){
+  const q=query!==undefined?query.toLowerCase():document.getElementById('courseSearch').value.toLowerCase();
+  const vis=allCourses.filter(v=>v.toLowerCase().includes(q));
+  const allOn=vis.length>0&&vis.every(v=>tmpCourses.has(v));
+  const chk=document.getElementById('courseAllChk');
+  chk.checked=allOn;chk.indeterminate=!allOn&&vis.some(v=>tmpCourses.has(v));
+  document.getElementById('courseSelCount').textContent=tmpCourses.size+' / '+allCourses.length+' selected';
+}
+
+/* ── BUTTON VISIBILITY — rebuild visible cards only ── */
+document.getElementById('chkCall').addEventListener('change',e=>{ showCall=e.target.checked; rebuildVisibleCards(); });
+document.getElementById('chkSms' ).addEventListener('change',e=>{ showSms =e.target.checked; rebuildVisibleCards(); });
+document.getElementById('chkWa'  ).addEventListener('change',e=>{ showWa  =e.target.checked; rebuildVisibleCards(); });
+
+function rebuildVisibleCards(){
+  // When button visibility changes, card height may change — reset height and rebuild visible ones
+  vsCardH = CARD_H_EST;
+  pool.forEach((el, sr)=>{
+    const c = contacts.find(x=>x.sr===sr);
+    if(!c) return;
+    const newEl = buildCard(c);
+    // preserve position
+    newEl.style.top   = el.style.top;
+    newEl.style.left  = el.style.left;
+    newEl.style.width = el.style.width;
+    newEl.style.display = el.style.display;
+    el.replaceWith(newEl);
+    pool.set(sr, newEl);
+  });
+  updateStatus();
+}
+
+/* ── SCROLL ── */
+mainScroll.addEventListener('scroll', vsPaint, {passive:true});
+
+/* ── RESIZE ── */
+if(window.ResizeObserver){
+  new ResizeObserver(()=>{
+    const w=vsOuter.offsetWidth||window.innerWidth-32;
+    const newCols=Math.max(1,Math.floor((w+GAP)/(MIN_CARD_W+GAP)));
+    if(newCols!==vsColCount){
+      vsColCount=newCols;
+      vsColW=Math.floor((w-(vsColCount-1)*GAP)/vsColCount);
+      vsItems.forEach((c,i)=>{
+        const el=pool.get(c.sr);
+        if(el){el.style.top=vsTopOf(i)+'px';el.style.left=vsLeftOf(i)+'px';el.style.width=vsColW+'px';}
+      });
+      vsSetHeight();
+    }
+  }).observe(mainScroll);
+}
+
+/* ── REPORT ── */
+document.getElementById('btnReport').addEventListener('click',()=>{
+  if(!log.length){alert('No actions recorded yet.');return}
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  doc.setFont('helvetica','bold');doc.setFontSize(17);doc.setTextColor(27,60,110);
+  doc.text('College Buddy – Outreach Report',14,15);
+  doc.setFontSize(8.5);doc.setFont('helvetica','normal');doc.setTextColor(110,110,110);
+  doc.text('Generated: '+new Date().toLocaleString()+'   |   Total: '+contacts.length,14,22);
+  const cC=new Set(log.filter(l=>l.action==='call').map(l=>l.sr)).size;
+  const sC=new Set(log.filter(l=>l.action==='sms').map(l=>l.sr)).size;
+  const wC=new Set(log.filter(l=>l.action==='wa' ).map(l=>l.sr)).size;
+  doc.setFontSize(9);doc.setTextColor(27,60,110);
+  doc.text('Calls: '+cC+'   SMS: '+sC+'   WhatsApp: '+wC,14,29);
+  const rows=log.slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts)).map(l=>[
+    l.sr,l.name,l.number,l.course,l.city,l.action.toUpperCase(),new Date(l.ts).toLocaleString()
+  ]);
+  doc.autoTable({
+    startY:34,
+    head:[['Sr.','Name','Number','Course','City','Action','Timestamp']],
+    body:rows,
+    headStyles:{fillColor:[27,60,110],textColor:255,fontStyle:'bold',fontSize:8.5},
+    bodyStyles:{fontSize:8},
+    alternateRowStyles:{fillColor:[240,245,252]},
+    columnStyles:{0:{cellWidth:12},5:{cellWidth:22,halign:'center'}},
+    margin:{left:14,right:14},
+    styles:{overflow:'ellipsize'}
+  });
+  doc.save('CollegeBuddy_Report.pdf');
+});
+
+/* ── BOOT ── */
+rebuildLogSet();
+if(contacts.length){
+  reindexAll();
+  const sc=LS.get('cb_sel_cities');
+  const sr=LS.get('cb_sel_courses');
+  if(sc&&sc.length) selCities  = new Set(sc.filter(v=>allCities.includes(v)));
+  if(sr&&sr.length) selCourses = new Set(sr.filter(v=>allCourses.includes(v)));
+  if(!selCities.size)  selCities  = new Set(allCities);
+  if(!selCourses.size) selCourses = new Set(allCourses);
+  applyAndRender();
+} else {
+  document.getElementById('filterBar').style.display='none';
+  document.getElementById('vsOuter').style.display='none';
+  document.getElementById('emptyBox').style.display='flex';
+  updateStatus();
+}
+</script>
+</body>
+</html>
